@@ -9,6 +9,7 @@
 | `sql/` | 清洗、周汇总、ABC-XYZ（DuckDB） |
 | `src/` | 预测、仿真、核对、生成看板与报告 |
 | `web/` | 仿真公式与旧版看板源码，由 step5 拼成 `dist/index.html` |
+| `CHANGELOG.md`、`versions/` | 每次迭代改了什么，以及各版本的成品 |
 | `results/` | 中间结果与指标 |
 
 ## 从头运行
@@ -21,9 +22,10 @@ python src/step1_sql.py data/raw/online_retail_II.xlsx
 python src/step2_forecast.py
 python src/step3_inventory.py
 python src/step5_export.py
+python src/step4b_check_backtest.py   # “先考考它”与 Python 独立实现对账
 python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
 cd site && npm install && node build.mjs && cd ..   # 生成新版网站
-node site/test.cjs             # 需要 Playwright；43 项应全部 PASS
+node site/test.cjs             # 需要 Playwright；47 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
 ```
 

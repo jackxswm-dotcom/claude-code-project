@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Component, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { gsap, motionOK } from './lib.js';
 const WORDS = {
   服务水平: '每次补货时，有多大把握不断货。95% 的意思是：100 次里大约 95 次够卖。',
@@ -35,3 +35,4 @@ export function Guide({ step, end }) {
   return <aside ref={ref} className="guide" aria-label="上手引导"><div aria-live="polite"><p className="gt"><b>{s[0]}</b><span role="img" aria-label={`第 ${step} 步，共 4 步`}>{STEPS.map((_, i) => <i key={i} className={i < step ? 'on' : ''} />)}</span>{step < 4 && <button className="skip" onClick={end}>跳过</button>}</p><p>{s[1]}</p></div>
     {step === 4 && <div className="row"><a className="btn pri" href="#mine" onClick={end}>去算我的货</a><button className="btn" onClick={end}>先随便看看</button></div>}</aside>;
 }
+export class Safe extends Component { state = { e: 0 }; static getDerivedStateFromError() { return { e: 1 }; } componentDidUpdate(p) { if (this.state.e && p.k !== this.props.k) this.setState({ e: 0 }); } render() { return this.state.e ? <p className="in err">这一部分没能显示。请刷新页面，或换一份数据再试。</p> : this.props.children; } }

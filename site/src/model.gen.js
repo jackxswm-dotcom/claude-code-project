@@ -60,16 +60,37 @@ function readTable(text) {
   if (!rows.length) throw Error('没有读到有效的数据行。请检查日期格式（如 2024-03-15）和数量是否为数字。');
   return { rows, bad, neg };
 }
-function planOwn(rows, L, level, dropLast) {
+// 把流水汇总成 商品 × 周
+function weekTable(rows, dropLast) {
   const wk=d=>Math.floor((d+3)/7); let lo=Infinity,hi=-Infinity,last=-Infinity; for (const r of rows){const w=wk(r[0]);if(w<lo)lo=w;if(w>hi)hi=w;if(r[0]>last)last=r[0]}
   const weekly=rows.every(r=>(r[0]-rows[0][0])%7===0), partial=!weekly && (last+3)%7<4 && hi>lo; if (partial&&dropLast) hi--;
   const n=hi-lo+1, M=new Map(); for (const [d,s,q] of rows){const w=wk(d)-lo;if(w>=n)continue;if(!M.has(s))M.set(s,new Float64Array(n));M.get(s)[w]+=q}
-  const H=L+1, items=[...M].map(([id,d])=>({id,d,first:d.findIndex(x=>x>0)})), minHist=H+12;
+  return { n, lo, partial:partial&&dropLast, items:[...M].map(([id,d])=>({id,d,first:d.findIndex(x=>x>0)})) };
+}
+// 只用前 n 周：选平滑系数，并估计每件商品 H 周累计误差的均方根。历史不够的商品 sg 为 null
+function tuneOwn(items, n, L) {
+  const H=L+1, minHist=H+12;
   const err=(it,a)=>{const l=ses(it.d,it.first,a);let e=0,k=0;for(let t=Math.max(it.first+3,Math.floor(n/3));t<n-H;t++){let A=0;for(let h=1;h<=H;h++)A+=it.d[t+h];e+=(A-l[t]*H)**2;k++}return{l,e,k}};
   const okItems=items.filter(it=>n-it.first>=minHist); let best=.2,be=Infinity;
-  for (const a of [.05,.1,.15,.2,.25,.3,.4,.5]) { let e=0; for(const it of okItems){const v=it.d.reduce((x,y)=>x+y,0)/n;const r=err(it,a);if(r.k)e+=r.e/r.k/(v*v)} if(e<be){be=e;best=a} }
-  const z=Z(level);
-  const out=items.map(it=>{const r=err(it,best), m=r.l[n-1]*H, enough=n-it.first>=minHist&&r.k>=8, sg=enough?Math.sqrt(r.e/r.k):null; return {id:it.id,d:it.d,week:r.l[n-1],F:m,ss:enough?Math.max(0,z*sg):null,S:enough?Math.max(0,Math.ceil(m+z*sg-1e-9)):null,hist:n-it.first}});
-  out.sort((a,b)=>b.F-a.F); return { items:out, n, alpha:best, start:lo*7-3, partial:partial&&dropLast, minHist };
+  for (const a of [.05,.1,.15,.2,.25,.3,.4,.5]) { let e=0; for(const it of okItems){let v=0;for(let t=0;t<n;t++)v+=it.d[t];v/=n;const r=err(it,a);if(r.k)e+=r.e/r.k/(v*v)} if(e<be){be=e;best=a} }
+  return { alpha:best, minHist, est:items.map(it=>{const r=err(it,best);return{l:r.l,sg:n-it.first>=minHist&&r.k>=8?Math.sqrt(r.e/r.k):null}}) };
 }
-export { Z, parseD, ses, fit, simOne, simAll, readTable, planOwn, T, TR, W0 };
+function planOwn(rows, L, level, dropLast) {
+  const { n, lo, partial, items }=weekTable(rows,dropLast), { alpha, minHist, est }=tuneOwn(items,n,L), H=L+1, z=Z(level);
+  const out=items.map((it,i)=>{const {l,sg}=est[i], m=l[n-1]*H; return {id:it.id,d:it.d,week:l[n-1],F:m,ss:sg==null?null:Math.max(0,z*sg),S:sg==null?null:Math.max(0,Math.ceil(m+z*sg-1e-9)),hist:n-it.first}});
+  out.sort((a,b)=>b.F-a.F); return { items:out, n, alpha, start:lo*7-3, partial, minHist };
+}
+// 先考考它：留出最近 K 周，只用更早的数据定参数，再逐周模拟订货、到货、卖货
+function backtestOwn(rows, L, level, dropLast) {
+  const { n, lo, items:all }=weekTable(rows,dropLast), K=Math.max(6,Math.min(16,Math.floor(n/4))), nT=n-K, H=L+1;
+  const items=all.filter(it=>it.first<nT); if (nT<H+12) return { why:'short', need:H+18, n };
+  const { alpha, est }=tuneOwn(items,nT,L), use=items.map((it,i)=>({...it,...est[i]})).filter(x=>x.sg!=null); if (!use.length) return { why:'short', need:H+18, n };
+  const run=p=>{ const z=Z(p), t0=nT-(L+4); let sold=0,dem=0,ok=0,inv=0; const per=use.map(it=>{
+      const S=t=>Math.max(Math.ceil(it.l[t]*H+z*it.sg-1e-9),0), pipe=new Float64Array(n+L+2), wk=[]; let on=S(t0-1), a=0,b=0;
+      for(let t=t0;t<n;t++){ on+=pipe[t]; const x=Math.min(on,it.d[t]); on-=x; if(t>=nT){wk.push([it.d[t],x]);a+=x;b+=it.d[t];ok+=x>=it.d[t]?1:0;inv+=on} let ip=on; for(let k=t+1;k<=t+L;k++)ip+=pipe[k]; pipe[t+L+1]+=Math.max(S(t)-ip,0); }
+      sold+=a;dem+=b; return {id:it.id,wk,sold:a,dem:b,out:wk.filter(w=>w[1]<w[0]).length}; });
+    return { p, per, fill:dem?sold/dem:1, nostock:ok/(use.length*K), inv:inv/K }; };
+  let a=0,b=0; for(const it of use)for(let t=0;t<n;t++)t<nT?a+=it.d[t]:b+=it.d[t];
+  return { K, n, alpha, start:(lo+nT)*7-3, lift:(b/K)/(a/nT)-1, items:use.length, skipped:all.length-use.length, cur:run(level), levels:[.8,.9,.95,.98,.99].map(p=>{const {per,...r}=run(p);return r}) };
+}
+export { Z, parseD, ses, fit, simOne, simAll, readTable, planOwn, backtestOwn, T, TR, W0 };

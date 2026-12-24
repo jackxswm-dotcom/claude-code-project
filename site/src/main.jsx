@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import { DB, S0, gsap, motionOK } from './lib.js';
-import { Guide } from './Help.jsx';
+import { Guide, Safe } from './Help.jsx';
 import Shelf from './Shelf.jsx'; import Product from './Product.jsx'; import Mine, { M0 } from './Mine.jsx'; import Study from './Study.jsx';
 const V = { shelf: '货架', product: '单品', mine: '我的数据', study: '研究' };
 const route = () => { const h = location.hash.slice(1); if (h.startsWith('product-')) { const i = DB.sku.findIndex(s => s.id === h.slice(8)); return ['product', i < 0 ? null : i]; } return [h in V ? h : 'shelf', null]; };
@@ -19,7 +19,7 @@ function App({ init }) {
   const snap = useRef(); snap.current = { st, sel, m, flt }; useEffect(() => { hot?.snapshot?.(() => snap.current); }, []);
   const open = i => { setSel(i); location.hash = 'product-' + DB.sku[i].id; };
   return <><header><div className="in"><a className="brand" href="#shelf">波点货架</a><nav aria-label="页面">{Object.entries(V).map(([k, n]) => <a key={k} href={'#' + k} aria-current={view === k ? 'page' : undefined}>{n}</a>)}<button aria-label="怎么用" onClick={help}><span>怎么用</span></button></nav></div></header>
-    <main ref={main}>{view === 'shelf' && <Shelf st={st} setSt={setSt} open={open} help={help} onDot={() => setStep(s => (s === 2 ? 3 : s))} />}{view === 'product' && <Product st={st} sel={sel} setSel={setSel} flt={flt} setFlt={setFlt} />}{view === 'mine' && <Mine m={m} setM={setM} />}{view === 'study' && <Study filter={(a, x) => { setFlt({ q: '', a, x, o: 'r' }); setSel(DB.sku.findIndex(s => s.a === a && s.x === x)); location.hash = 'product'; }} />}</main>
+    <main ref={main}><Safe k={view}>{view === 'shelf' && <Shelf st={st} setSt={setSt} open={open} help={help} onDot={() => setStep(s => (s === 2 ? 3 : s))} />}{view === 'product' && <Product st={st} sel={sel} setSel={setSel} flt={flt} setFlt={setFlt} />}{view === 'mine' && <Mine m={m} setM={setM} />}{view === 'study' && <Study filter={(a, x) => { setFlt({ q: '', a, x, o: 'r' }); setSel(DB.sku.findIndex(s => s.a === a && s.x === x)); location.hash = 'product'; }} />}</Safe></main>
     <footer><div className="in"><p>波点取自店里的 Retrospot 花色，{nf79} 件入选商品用了它。</p><p>数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。库存金额按售价中位数折算。界面用到 GSAP 与 React Bits。</p></div></footer><Guide step={step} end={end} /></>;
 }
 const nf79 = DB.sku.filter(s => s.n.includes('RETROSPOT')).length;
