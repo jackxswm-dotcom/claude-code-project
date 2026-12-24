@@ -12,8 +12,8 @@ const by = {}; DB.sku.forEach(s => { const k = s.a + s.x; (by[k] ??= { n: 0, r: 
 export default function Study({ filter }) {
   const [h, setH] = useState('3'), rank = [...M].sort((a, b) => a['wape' + h] - b['wape' + h]), top = Math.round(so.lost_top10 * 100);
   return <article>
-    <section className="in"><h1>说好的 95%，为什么到手只有 {pc(b95.fill)}</h1><p className="lead">一家英国礼品网店两年的真实交易，{nf(m.pool)} 件长期在售的商品。用前 90 周定好所有参数，再到最后 16 周旺季里逐周补货，看看教科书的安全库存公式到底管不管用。</p>
-      <dl className="figs"><div><dt>清洗后的交易行</dt><dd><Num to={m.clean} /></dd></div><div><dt>没缺货的商品周</dt><dd><Num to={b95.nostock * 100} d={1} s="%" /></dd></div><div><dt>满足的需求</dt><dd><Num to={b95.fill * 100} d={1} s="%" /></dd></div><div><dt>不设安全库存时</dt><dd><Num to={b0.fill * 100} d={1} s="%" /></dd></div></dl></section>
+    <section className="field"><div className="in"><h1>说好的 95%，为什么到手只有 {pc(b95.fill)}</h1><p className="sub big">一家英国礼品网店两年的真实交易，{nf(m.pool)} 件长期在售的商品。用前 90 周定好所有参数，再到最后 16 周旺季里逐周补货，看看教科书的安全库存公式到底管不管用。</p>
+      <dl className="figs"><div><dt>清洗后的交易行</dt><dd><Num to={m.clean} /></dd></div><div><dt>没缺货的商品周</dt><dd><Num to={b95.nostock * 100} d={1} s="%" /></dd></div><div><dt>满足的需求</dt><dd><Num to={b95.fill * 100} d={1} s="%" /></dd></div><div><dt>不设安全库存时</dt><dd><Num to={b0.fill * 100} d={1} s="%" /></dd></div></dl></div></section>
     <section className="tint"><div className="in"><h2>缺货不多，但专挑需求暴增的时候缺</h2><p>公式没有失灵：{pc(b95.nostock)} 的商品周确实没缺货。问题在剩下的那些周。缺货当周的需求，中位数是这件商品平时的 <b>{so.median_ratio.toFixed(1)} 倍</b>。</p>
       <div className="pair"><figure><Hundred on={10} label="100 个缺货的商品周中的 10 个" /><figcaption>缺得最多的 10% 商品周</figcaption></figure><figure><Hundred on={top} label={`流失件数的 ${top}%`} /><figcaption>造成了 {top}% 的流失件数</figcaption></figure></div>
       <p>所以对外承诺前，先说清楚是“不缺货的把握”还是“满足多少需求”。大单是重要原因，但不是全部：这 10% 的商品周里，最大一张订单占当周销量的 {pc(so.top_big, 0)}（中位数），去掉它之后仍有 {pc(so.top_still, 0)} 会缺货。提前和批发客户确认数量能缓解一部分，剩下的要靠库存。</p></div></section>

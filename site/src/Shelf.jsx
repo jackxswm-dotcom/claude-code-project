@@ -2,8 +2,10 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import RubberSegment from './components/RubberSegment.jsx';
 import Dots from './Dots.jsx';
 import { Term } from './Help.jsx';
+import { Weeks } from './Exam.jsx';
 import { Curve } from './charts.jsx';
-import { BASE, DB, NAME, S0, curveOf, levels, nf, pc, gbReady, simulate, wan } from './lib.js';
+import { BASE, DB, NAME, S0, curveOf, levels, nf, pc, gbReady, fits, zOf, D, simulate, wan } from './lib.js';
+import { TR, simOne } from './model.gen.js';
 const IDS = { A: [], B: [], C: [] }; DB.sku.forEach((s, i) => IDS[s.a].push(i));
 export const Seg = p => <RubberSegment size="lg" radius={22} inset={4} trackColor="var(--seg)" thumbColor="var(--thumb)" textColor="var(--segink)" activeTextColor="var(--thumbink)" {...p} />;
 const PRE = [[80, '少压货'], [95, '均衡'], [99, '少断货']], HOW = { ses: '只看最近卖得怎样，最简单。', season: '再加上一年里的淡旺季。', gbm: '机器学习，这次测试里最省库存。' };
@@ -12,7 +14,7 @@ export default function Shelf({ st, setSt, open, onDot, help }) {
   const d = useDeferredValue(st), cur = useMemo(() => simulate(d), [d]), g = cur.g.all, lv = levels(d), [pick, setPick] = useState(null);
   const last = useRef(d), key = d.model + d.L + d.mode, wave = useRef(false); if (last.current !== d) { wave.current = last.current.model + last.current.L + last.current.mode !== key; last.current = d; }
   const set = o => setSt(s => ({ ...s, ...o })), hollow = cur.per.filter(r => r.sold < r.dem).length;
-  const worst = useMemo(() => cur.per.map((r, i) => [i, (r.dem - r.sold) * DB.sku[i].p, r]).sort((a, b) => b[1] - a[1]).slice(0, 8), [cur]);
+  const worst = useMemo(() => cur.per.map((r, i) => [i, (r.dem - r.sold) * DB.sku[i].p, r]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => { const s = DB.sku[x[0]]; return [...x, simOne(D[x[0]], fits(d.model, d.L)[x[0]], zOf(d)[s.a], d.L, true).tr.filter(t => t.t >= TR).map(t => [D[x[0]][t.t], D[x[0]][t.t] - t.lost])]; }), [cur]);
   const [gb, setGb] = useState(!!DB.gb), [wait, setWait] = useState(''); useEffect(() => { gbReady.then(ok => setGb(ok)); }, []);
   const setModel = v => { if (v !== 'gbm' || DB.gb) { setWait(''); return set({ model: v }); } setWait('正在下载这个方法的数据，好了会自动切换…'); gbReady.then(ok => { setWait(ok ? '' : '数据没有下载完整，请刷新后再试。'); if (ok) set({ model: v }); }); };
   const [cs, setCs] = useState(null); useEffect(() => { const t = setTimeout(() => setCs({ L: d.L, c: ['ses', 'season', 'gbm'].filter(k => k !== 'gbm' || d.L === 2 || gb).map(k => ({ k, p: curveOf(k, d.L) })) }), 30); return () => clearTimeout(t); }, [d.L, gb]);
@@ -36,6 +38,6 @@ export default function Shelf({ st, setSt, open, onDot, help }) {
       <div><dt>满足的需求（件数）<Term w="满足率" /></dt><dd>{pc(g.fill)}</dd><small>{diff(g.fill, BASE.fill)}</small></div><div><dt>满足的需求（金额）</dt><dd>{pc(g.fillv)}</dd><small>{diff(g.fillv, BASE.fillv)}</small></div>
       <div><dt>没缺货的商品周</dt><dd>{pc(g.nostock)}</dd><small>{diff(g.nostock, BASE.nostock)}</small></div><div><dt>平均库存</dt><dd>{wan(g.val)}</dd><small>{Math.abs(g.val / BASE.val - 1) < 5e-4 ? '与默认方案相同' : `比默认方案${g.val > BASE.val ? '多' : '少'} ${pc(Math.abs(g.val / BASE.val - 1), 0)}`}</small></div></dl>
       <div className="two"><div><h2>再多备一点货，值不值</h2><p className="note">越靠左上越好。拖动上面的滑块，圆点会沿曲线移动。</p>{cs && cs.L === d.L ? <Curve cs={cs.c} pt={{ k: d.model, x: g.val, y: g.fill }} text="当前方案" label="平均库存与需求满足率的关系" /> : <div className="chart" style={{ height: 340 }} />}</div>
-        <div><h2>损失最大的 8 件商品</h2><p className="note">按流失件数 × 售价排序。点开可以看到是哪一周缺的货。</p><ul className="rank">{worst.map(([i, v, r]) => <li key={i}><button onClick={() => open(i)}><span><b>{DB.sku[i].id}</b> {DB.sku[i].n}</span><span>£{nf(v)}</span><small>{DB.sku[i].a + DB.sku[i].x} 类，满足 {pc(r.sold / r.dem, 0)}</small></button></li>)}</ul></div></div>
+        <div><h2>损失最大的 8 件商品</h2><p className="note">按流失件数 × 售价排序。一个圆点是一周，空心是断货。</p><ul className="rank">{worst.map(([i, v, r, wk]) => <li key={i}><button onClick={() => open(i)}><span><b>{DB.sku[i].id}</b> {DB.sku[i].n}</span><span>£{nf(v)}</span><Weeks wk={wk} label={`16 周里断货 ${wk.filter(w => w[1] < w[0]).length} 周`} /><small>满足 {pc(r.sold / r.dem, 0)}</small></button></li>)}</ul></div></div>
       <p className="note">规则：每周末盘点，补到“未来 {d.L + 1} 周预测 + 安全库存”，{d.L} 周后到货，缺货即流失。提前期是假设值。默认方案是指数平滑、2 周、统一 95%。当前服务水平：A {lv.A}%、B {lv.B}%、C {lv.C}%。</p></section></>;
 }
