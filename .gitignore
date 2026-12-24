@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+site/out/
+site/src/db.json
+data/raw/
+results/*.parquet
+results/*.duckdb
+results/*.npz
+results/db.json
+代码与结果.zip

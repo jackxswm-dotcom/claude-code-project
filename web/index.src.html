@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求预测与库存看板</title>
+<meta name="claude:search" content="A Chinese-language dashboard on demand forecasting and inventory decisions for 1,362 retail products. It shows weekly demand, ABC-XYZ classes, forecast accuracy, a live inventory simulator with service-level sliders, a product lookup, and a planner where anyone can load their own sales CSV. White, black and vermilion report styling. Also known as a replenishment dashboard, safety stock calculator or stock planning tool.">
+<style>/*CSS*/</style></head><body>
+<header><div class="in"><a class="brand" href="#overview">多品类需求预测与库存决策</a>
+<nav class="scroll" id="nav" aria-label="页面"><a href="#overview">总览</a><a href="#products">数据与分类</a><a href="#forecast">预测对比</a><a href="#simulator">库存模拟</a><a href="#sku">单品查询</a><a href="#mydata">用我的数据</a><a href="#method">方法与局限</a></nav></div></header>
+<main>
+<section id="p-overview">
+ <div class="hero"><div class="in"><h1>按 95% 服务水平备货，<br class="wide">实际只满足了 <span id="h-fill"></span> 的需求</h1>
+ <p class="lead">英国礼品电商两年 <span id="h-rows"></span> 行真实交易，<span id="h-sku"></span> 个长期在售商品。用前 90 周定参数，在最后 16 周旺季里逐周模拟补货。</p></div>
+ <div class="mass"><svg id="c-total" role="img" aria-label="全部商品周销量"></svg></div></div>
+ <div class="in"><dl class="figs" id="o-figs"></dl>
+ <h2>同样的库存，预测方法决定能多满足多少需求</h2><p class="note" id="o-curve-note"></p><svg id="c-curve" class="chart" role="img" aria-label="库存金额与需求满足率"></svg><div class="lg" id="lg-curve"></div>
+ <h2>四条可以直接用的结论</h2><ol class="finds" id="o-finds"></ol></div>
+</section>
+<section id="p-products" hidden><div class="in"><h1>先把数据洗干净，再决定研究谁</h1>
+ <p class="lead" id="d-lead"></p><h2>每一行去了哪里</h2><div id="d-recon" class="bars"></div><p class="note" id="d-note"></p>
+ <h2>商品分类：点一格看里面的商品</h2><p class="note">行是销售额重要程度（A 占前 80%，B 到 95%，C 其余），列是需求波动（X 变异系数 ≤0.5，Y ≤1.0，Z 更高）。</p><div id="d-matrix" class="matrix"></div><p class="note" id="d-matrix-note"></p></div></section>
+<section id="p-forecast" hidden><div class="in"><h1>误差最小，不等于可以直接照着订货</h1><p class="lead" id="f-lead"></p>
+ <div class="ctl"><fieldset><legend>预测跨度</legend><div class="seg" id="f-h"><button data-v="1">未来 1 周</button><button data-v="3">未来 3 周累计</button></div></fieldset></div>
+ <div class="two"><div><h2>误差（WAPE，越短越好）</h2><div id="f-wape" class="bars"></div></div><div><h2>偏差（向左低估，向右高估）</h2><div id="f-bias" class="bars"></div></div></div>
+ <h2>不同商品，误差差多少</h2><p class="note">未来 3 周累计需求的 WAPE，测试期。</p><div class="scroll"><table id="f-class"></table></div><p class="note" id="f-note"></p></div></section>
+<section id="p-simulator" hidden><div class="in"><h1>库存模拟器</h1><p class="lead">拖动参数，浏览器会立刻把 1,362 个商品在最后 16 周重新补一遍货。</p>
+ <div class="ctl" id="s-ctl">
+  <fieldset><legend>预测方法</legend><div class="seg" id="s-model"><button data-v="ses">指数平滑</button><button data-v="season">季节指数平滑</button><button data-v="gbm">梯度提升</button></div></fieldset>
+  <fieldset><legend>供货提前期</legend><div class="seg" id="s-L"><button data-v="1">1 周</button><button data-v="2">2 周</button><button data-v="3">3 周</button><button data-v="4">4 周</button></div></fieldset>
+  <fieldset><legend>服务水平</legend><div class="seg" id="s-mode"><button data-v="u">统一</button><button data-v="g">按 ABC 分级</button></div></fieldset>
+  <button id="s-reset" class="btn">恢复默认</button></div>
+ <div class="sliders" id="s-sl"></div>
+ <dl class="figs" id="s-figs" aria-live="polite"></dl>
+ <div class="two"><div><h2>当前方案在曲线上的位置</h2><svg id="c-sim" class="chart" role="img" aria-label="当前方案与效率曲线"></svg><div class="lg" id="lg-sim"></div></div>
+ <div><h2>分类结果</h2><div class="scroll"><table id="s-table"></table></div><p class="note" id="s-note"></p></div></div></div></section>
+<section id="p-sku" hidden><div class="in"><h1>单品查询</h1><div class="split"><div class="list">
+  <label for="q">商品编码或英文名称</label><input id="q" type="search" placeholder="如 85123A 或 LUNCH BAG" autocomplete="off">
+  <div class="row"><label>重要度<select id="q-a"><option value="">全部</option><option>A</option><option>B</option><option>C</option></select></label><label>波动<select id="q-x"><option value="">全部</option><option>X</option><option>Y</option><option>Z</option></select></label><label>排序<select id="q-s"><option value="r">销售额</option><option value="cv">波动最大</option><option value="fill">满足率最低</option></select></label></div>
+  <p class="note" id="q-n" aria-live="polite"></p><div id="q-list"></div><div class="row pg"><button class="btn" id="q-prev">上一页</button><button class="btn" id="q-next">下一页</button></div></div>
+ <div class="det" id="k-det"><h2 id="k-name"></h2><p class="note" id="k-meta"></p><dl class="figs" id="k-figs"></dl>
+  <h3>每周需求与预测</h3><svg id="c-sku" class="chart" role="img" aria-label="单品每周需求与预测"></svg><div class="lg" id="lg-sku"></div>
+  <h3>测试期库存模拟</h3><svg id="c-inv" class="chart" role="img" aria-label="单品库存模拟"></svg><div class="lg" id="lg-inv"></div>
+  <p class="note" id="k-adv"></p><details><summary>逐周数据表</summary><div class="scroll"><table id="k-table"></table></div></details></div></div></div></section>
+<section id="p-mydata" hidden><div class="in"><h1>用我的数据算补货量</h1><p class="lead">放进自己的销售流水，得到每个商品的预测、安全库存和建议订货量。数据只在你的浏览器里计算，不会上传。</p>
+ <div class="two in2"><div><label for="m-text">粘贴表格（Excel 里直接复制即可），或选择 CSV 文件</label><textarea id="m-text" rows="9" spellcheck="false"></textarea>
+  <div class="row"><label class="btn file">选择 CSV 文件<input type="file" id="m-file" accept=".csv,.txt,.tsv"></label><button class="btn" id="m-demo">放回示例</button><button class="btn" id="m-clear">清空</button></div>
+  <p class="note">需要三列：日期、商品编码、数量。表头中英文均可。每个商品最好有半年以上记录。</p></div>
+  <div><label for="m-L">供货提前期（周）</label><select id="m-L"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select>
+  <label for="m-p">服务水平</label><select id="m-p"><option value=".8">80%</option><option value=".9">90%</option><option value=".95" selected>95%</option><option value=".98">98%</option><option value=".99">99%</option></select>
+  <label class="ck"><input type="checkbox" id="m-drop" checked> 最后一周没过完时不计入</label><button class="btn pri" id="m-run">开始计算</button><p id="m-msg" role="status"></p></div></div>
+ <div id="m-out"><h2 id="m-h"></h2><p class="note">在“现有库存”和“在途”里填数，建议订货量随之更新。</p><div class="scroll"><table id="m-table"></table></div><div class="row"><button class="btn" id="m-copy">复制结果到 Excel</button><span id="m-copied" role="status"></span></div></div></div></section>
+<section id="p-method" hidden><div class="in prose"><h1>方法与局限</h1><div id="x-body"></div></div></section>
+</main><footer><div class="in"><p>数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。库存金额按商品售价中位数折算，单位英镑。</p></div></footer>
+<div id="tip" role="tooltip" hidden></div>
+<script>/*DATA*/
+</script><script>/*MODEL*/</script><script>/*APP*/</script></body></html>

@@ -1,0 +1,27 @@
+import { useMemo, useState } from 'react';
+import { Term } from './Help.jsx';
+import { D, DB, day, nf } from './lib.js';
+import { T, planOwn, readTable } from './model.gen.js';
+export const demo = (() => { const o = ['日期,商品编码,数量']; for (const i of [0, 3, 10, 60, 500]) for (let k = T - 53; k < T - 1; k++) if (D[i][k]) o.push(`${day(k)},${DB.sku[i].id},${D[i][k]}`); return o.join('\n'); })();
+export const M0 = { text: demo, draft: demo, L: 2, p: .95, drop: true, stock: {} };
+export default function Mine({ m, setM }) {
+  const [file, setFile] = useState(''), [copied, setCopied] = useState(''), up = o => setM(v => ({ ...v, ...o }));
+  const res = useMemo(() => { if (!m.text.trim()) return { empty: true }; try { const t = readTable(m.text); return { t, plan: planOwn(t.rows, m.L, m.p, m.drop) }; } catch (e) { return { err: e.message }; } }, [m.text, m.L, m.p, m.drop]);
+  const { plan, t } = res, order = it => { const s = m.stock[it.id] || {}; return it.S == null ? null : Math.max(0, it.S - (+s.o || 0) - (+s.p || 0)); };
+  const run = text => { setFile(''); setCopied(''); up({ text, draft: text }); };
+  const pickFile = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const b = await f.arrayBuffer(); let s; try { s = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { s = new TextDecoder('gb18030').decode(b); } if (s.startsWith('PK')) { setFile('这是 Excel 工作簿。请在 Excel 或 WPS 里另存为 CSV，或直接复制单元格粘贴进来。'); return; } run(s); };
+  const copy = async () => { const s = [['商品', '现有库存', '在途', '建议订货', '目标水平', '安全库存', '保护期需求', '周均预测'], ...plan.items.map(i => { const k = m.stock[i.id] || {}; return [i.id, k.o || 0, k.p || 0, order(i) ?? '', i.S ?? '', i.ss == null ? '' : Math.round(i.ss), Math.round(i.F), i.week.toFixed(1)]; })].map(r => r.map(v => (/^[=+\-@]/.test(String(v)) ? "'" + v : v)).join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(s); setCopied('已复制，可粘贴到 Excel。'); } catch { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); setCopied(ok ? '已复制，可粘贴到 Excel。' : '浏览器不允许复制，请直接选中表格复制。'); } };
+  const short = plan?.items.filter(i => i.S == null).length;
+  return <section className="in"><h1>换成我的货架</h1><p className="lead">放进自己的销售记录，算出每件商品该订多少。计算全部在你的浏览器里完成，数据不会上传。</p>
+    <div className="two mine"><div><h2>1. 放进销售记录</h2><p>表格长这样就行，一行是一笔销售。第一行要有表头，列的顺序不限，多出来的列会自动忽略。</p>
+      <table className="eg"><thead><tr><th>日期</th><th>商品编码</th><th>数量</th></tr></thead><tbody><tr><td>2024-03-01</td><td>杯子-红</td><td>12</td></tr><tr><td>2024-03-02</td><td>杯子-蓝</td><td>5</td></tr></tbody></table>
+      <label htmlFor="m-text">在 Excel 里选中表格复制，再粘贴到这里</label><textarea id="m-text" rows={7} onFocus={e => m.draft === demo && e.target.select()} spellCheck={false} value={m.draft} onChange={e => up({ draft: e.target.value })} />
+      <div className="row"><button className="btn pri" onClick={() => run(m.draft)}>开始计算</button><label className="btn file">选择 CSV 文件<input id="m-file" type="file" accept=".csv,.txt,.tsv" onChange={pickFile} /></label><button className="btn" onClick={() => run(demo)}>放回示例</button><button className="btn" onClick={() => run('')}>清空</button></div></div>
+      <div><h2>2. 回答两个问题</h2><label htmlFor="m-L">下单后几周能到货？</label><select id="m-L" value={m.L} onChange={e => up({ L: +e.target.value })}>{[1, 2, 3, 4, 6, 8].map(v => <option key={v} value={v}>{v} 周</option>)}</select>
+        <label htmlFor="m-p">希望有多大把握不断货？</label><Term w="服务水平" /><select id="m-p" value={m.p} onChange={e => up({ p: +e.target.value })}>{[.8, .9, .95, .98, .99].map(v => <option key={v} value={v}>{Math.round(v * 100)}%</option>)}</select>
+        <label className="ck"><input id="m-drop" type="checkbox" checked={m.drop} onChange={e => up({ drop: e.target.checked })} />最后一周没过完时不计入</label>
+        <p role="status" className={file || res.err ? 'err' : 'note'}>{file || res.err || (res.empty ? '已清空，等待粘贴数据。' : <>{m.text === demo && '当前是示例：数据集里 5 件商品最近一年的周销量。'}读入 {nf(t.rows.length)} 行，{nf(plan.items.length)} 件商品，{plan.n} 周。{t.neg > 0 && `${t.neg} 行数量不大于 0，已跳过。`}{t.bad > 0 && `${t.bad} 行格式有误，已跳过。`}{plan.partial && '最后一周未过完，未计入。'}{short > 0 && `${short} 件商品历史太短，只给预测，不给订货量。`}</>)}</p></div></div>
+    {plan && <><h2>3. 看看该订多少</h2><p>先填现在有多少货、路上有多少货，<b>建议订货</b>会马上更新。</p><div className="scroll"><table id="m-table"><thead><tr>{['商品', '现有库存', '在途', '建议订货', '目标水平', '安全库存', `未来 ${m.L + 1} 周需求`, '周均预测'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{plan.items.slice(0, 300).map((it, i) => { const s = m.stock[it.id] || {}, put = (k, v) => up({ stock: { ...m.stock, [it.id]: { ...s, [k]: v } } }), od = order(it); return <tr key={it.id}><td className="nm">{it.id}</td>{[['o', '现有库存'], ['p', '在途']].map(([k, n]) => <td key={k}><input id={`s${k}${i}`} type="number" min="0" inputMode="numeric" placeholder="0" aria-label={`${it.id} ${n}`} value={s[k] ?? ''} onChange={e => put(k, e.target.value)} /></td>)}<td className="big">{od == null ? '—' : nf(od)}</td><td>{it.S == null ? '—' : nf(it.S)}</td><td>{it.ss == null ? '历史不足' : nf(it.ss)}</td><td>{nf(it.F)}</td><td>{it.week.toFixed(1)}</td></tr>; })}</tbody></table></div>
+      {plan.items.length > 300 && <p className="note">表格显示需求最大的 300 件，复制结果包含全部 {nf(plan.items.length)} 件。</p>}<p className="note">目标水平 = 未来需求 + 安全库存。平滑系数 {plan.alpha}，由你的数据选出。最好有半年以上的记录，数字才可靠。</p><div className="row"><button className="btn" onClick={copy}>复制结果到 Excel</button><span role="status">{copied}</span></div></>}</section>;
+}
