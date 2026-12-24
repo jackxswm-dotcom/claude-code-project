@@ -3,7 +3,7 @@ import RubberSegment from './components/RubberSegment.jsx';
 import Dots from './Dots.jsx';
 import { Term } from './Help.jsx';
 import { Curve } from './charts.jsx';
-import { BASE, DB, NAME, S0, curveOf, levels, nf, pc, simulate, wan } from './lib.js';
+import { BASE, DB, NAME, S0, curveOf, levels, nf, pc, gbReady, simulate, wan } from './lib.js';
 const IDS = { A: [], B: [], C: [] }; DB.sku.forEach((s, i) => IDS[s.a].push(i));
 export const Seg = p => <RubberSegment size="lg" radius={22} inset={4} trackColor="var(--seg)" thumbColor="var(--thumb)" textColor="var(--segink)" activeTextColor="var(--thumbink)" {...p} />;
 const PRE = [[80, '少压货'], [95, '均衡'], [99, '少断货']], HOW = { ses: '只看最近卖得怎样，最简单。', season: '再加上一年里的淡旺季。', gbm: '机器学习，这次测试里最省库存。' };
@@ -13,7 +13,9 @@ export default function Shelf({ st, setSt, open, onDot, help }) {
   const last = useRef(d), key = d.model + d.L + d.mode, wave = useRef(false); if (last.current !== d) { wave.current = last.current.model + last.current.L + last.current.mode !== key; last.current = d; }
   const set = o => setSt(s => ({ ...s, ...o })), hollow = cur.per.filter(r => r.sold < r.dem).length;
   const worst = useMemo(() => cur.per.map((r, i) => [i, (r.dem - r.sold) * DB.sku[i].p, r]).sort((a, b) => b[1] - a[1]).slice(0, 8), [cur]);
-  const [cs, setCs] = useState(null); useEffect(() => { const t = setTimeout(() => setCs({ L: d.L, c: ['ses', 'season', 'gbm'].map(k => ({ k, p: curveOf(k, d.L) })) }), 30); return () => clearTimeout(t); }, [d.L]);
+  const [gb, setGb] = useState(!!DB.gb), [wait, setWait] = useState(''); useEffect(() => { gbReady.then(ok => setGb(ok)); }, []);
+  const setModel = v => { if (v !== 'gbm' || DB.gb) { setWait(''); return set({ model: v }); } setWait('正在下载这个方法的数据，好了会自动切换…'); gbReady.then(ok => { setWait(ok ? '' : '数据没有下载完整，请刷新后再试。'); if (ok) set({ model: v }); }); };
+  const [cs, setCs] = useState(null); useEffect(() => { const t = setTimeout(() => setCs({ L: d.L, c: ['ses', 'season', 'gbm'].filter(k => k !== 'gbm' || d.L === 2 || gb).map(k => ({ k, p: curveOf(k, d.L) })) }), 30); return () => clearTimeout(t); }, [d.L, gb]);
   const p = pick != null && DB.sku[pick], pr = pick != null && cur.per[pick], diff = (a, b) => { const x = (a - b) * 100; return Math.abs(x) < .05 ? '与默认方案相同' : `比默认方案${x > 0 ? '高' : '低'} ${Math.abs(x).toFixed(1)} 个百分点`; };
   return <>
     <section className="field"><div className="in">
@@ -27,7 +29,7 @@ export default function Shelf({ st, setSt, open, onDot, help }) {
         <Dots ids={IDS[k]} per={cur.per} picked={pick} onPick={(i, click) => { setPick(i); if (click) onDot(); }} wave={wave.current} label={`${k} 类商品圆点，满足率 ${pc(cur.g[k].fill)}。用方向键逐个查看`} /></div>)}</div>
       <div className={p ? 'pick' : 'pick none'} aria-live="polite">{p ? <><span><b>{p.id}</b> {p.n}</span><span>{pr.dem ? `满足 ${pc(pr.sold / pr.dem)}，流失 ${nf(pr.dem - pr.sold)} 件` : '测试期没有需求'}</span><button className="btn pri" onClick={() => open(pick)}>查看这件商品</button></> : <span>点一个圆点，看看它是什么商品。</span>}</div>
       <div className="ctl"><div><span>下单后几周到货<Term w="提前期" /></span><Seg aria-label="供货提前期" value={String(st.L)} onChange={v => set({ L: +v })} items={['1', '2', '3', '4'].map(v => ({ value: v, label: v + ' 周' }))} /></div><button className="btn" onClick={() => setSt(S0)}>恢复默认</button></div>
-      <details className="more"><summary>更多设置：换预测方法，或给不同商品定不同标准</summary><div className="ctl"><div><span>怎么预测销量</span><Seg aria-label="预测方法" value={st.model} onChange={v => set({ model: v })} items={Object.entries(NAME).map(([value, label]) => ({ value, label }))} equalSlots={false} /><small>{HOW[st.model]}</small></div>
+      <details className="more"><summary>更多设置：换预测方法，或给不同商品定不同标准</summary><div className="ctl"><div><span>怎么预测销量</span><Seg aria-label="预测方法" value={st.model} onChange={setModel} items={Object.entries(NAME).map(([value, label]) => ({ value, label }))} equalSlots={false} /><small role="status">{wait || HOW[st.model]}</small></div>
         <div><span>把握定多高</span><Seg aria-label="服务水平模式" value={st.mode} onChange={v => set({ mode: v })} items={[{ value: 'u', label: '全部一样' }, { value: 'g', label: '按类别分开' }]} /><small>{st.mode === 'u' ? '所有商品用同一个滑块。' : '上方会出现 A、B、C 三个滑块。'}</small></div></div></details>
     </div></section>
     <section className="in"><dl className="figs">

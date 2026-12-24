@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { DB, S0, gsap, motionOK } from './lib.js';
+import { DB, S0, gbReady, gsap, motionOK } from './lib.js';
 import { Guide, Safe } from './Help.jsx';
 import Shelf from './Shelf.jsx'; import Product from './Product.jsx'; import Mine, { M0 } from './Mine.jsx'; import Study from './Study.jsx';
 const V = { shelf: '货架', product: '单品', mine: '我的数据', study: '研究' };
@@ -23,5 +23,7 @@ function App({ init }) {
     <footer><div className="in"><p>波点取自店里的 Retrospot 花色，{nf79} 件入选商品用了它。</p><p>数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。库存金额按售价中位数折算。界面用到 GSAP 与 React Bits。</p></div></footer><Guide step={step} end={end} /></>;
 }
 const nf79 = DB.sku.filter(s => s.n.includes('RETROSPOT')).length;
-const start = d => createRoot(document.getElementById('root')).render(<App init={d || {}} />);
-hot?.ready ? hot.ready(start) : start(hot?.data);
+let began = false;
+const start = async d => { if (began) return; began = true; if (d?.st?.model === 'gbm' && !(await gbReady)) d.st.model = 'ses'; createRoot(document.getElementById('root')).render(<Safe><App init={d || {}} /></Safe>); };
+// 平台会把更新前的状态交回来；最多等 0.8 秒，没有回应就直接打开，绝不卡在加载画面
+if (hot?.ready) { setTimeout(() => start(hot.data), 800); try { hot.ready(start); } catch { start(); } } else start(hot?.data);

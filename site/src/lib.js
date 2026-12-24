@@ -15,7 +15,10 @@ export const levels = st => (st.mode === 'u' ? { A: st.u, B: st.u, C: st.u } : {
 export const zOf = st => { const l = levels(st); return { A: Z(l.A / 100), B: Z(l.B / 100), C: Z(l.C / 100) }; };
 const fc = {}, cc = {};
 export const fits = (m, L) => (fc[m + L] ??= D.map((_, i) => fit(DB, D, i, m, L)));
-export const simulate = st => simAll(DB, D, fits(st.model, st.L), zOf(st), st.L);
+const sc = new Map();
+export const simulate = st => { const k = [st.model, st.L, ...Object.values(levels(st))].join(); if (!sc.has(k)) { if (sc.size > 40) sc.clear(); sc.set(k, simAll(DB, D, fits(st.model, st.L), zOf(st), st.L)); } return sc.get(k); };
+// 梯度提升的数据在网页末尾，下载完才可用
+export const gbReady = new Promise(ok => { const f = () => { try { DB.gb = JSON.parse(document.getElementById('gb').textContent); ok(true); } catch { ok(false); } }; document.readyState === 'loading' ? addEventListener('DOMContentLoaded', f) : f(); });
 export const cn = { ses: '指数平滑', season: '季节指数平滑', gbm: '梯度提升' };
 export const curveOf = (m, L) => (cc[m + L] ??= L === 2 ? DB.inv.curve.filter(r => r.method === cn[m]).map(r => [r.inv, r.fill])
   : [0, .2, .4, .8, 1.2, 1.6, 2, 2.5, 3, 3.6].map(z => { const g = simAll(DB, D, fits(m, L), { A: z, B: z, C: z }, L).g.all; return [g.val, g.fill]; }));

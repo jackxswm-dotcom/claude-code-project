@@ -25,7 +25,7 @@ python src/step5_export.py
 python src/step4b_check_backtest.py   # “先考考它”与 Python 独立实现对账
 python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
 cd site && npm install && node build.mjs && cd ..   # 生成新版网站
-node site/test.cjs             # 需要 Playwright；47 项应全部 PASS
+node site/test.cjs             # 需要 Playwright；51 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
 ```
 
