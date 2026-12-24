@@ -1,0 +1,17 @@
+services:
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    environment: { CONTACT: "${CONTACT:-}", INVITE: "${INVITE:-}", MAX_USERS: "${MAX_USERS:-1000}", MAX_DB_MB: "${MAX_DB_MB:-2000}" }
+    volumes: [ "./data:/data" ]
+    read_only: true
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 768m
+  caddy:                       # 自动申请和续期 HTTPS 证书
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [ app ]
+    ports: [ "80:80", "443:443" ]
+    environment: { DOMAIN: "${DOMAIN:?请先在 .env 里填域名}" }
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "./caddy:/data" ]

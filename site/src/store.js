@@ -34,7 +34,7 @@ const idb = { kind: 'local', list: async () => (await wrap((await os('readonly')
   put: async d => { const s = await os('readwrite'); s.put(d); await new Promise((ok, no) => { s.transaction.oncomplete = ok; s.transaction.onabort = s.transaction.onerror = () => no(s.transaction.error); }); return d.rev; }, del: async id => { await wrap((await os('readwrite')).delete(id)); } };
 export const local = async () => ((await opened) ? idb : mem);
 // —— 服务器版 —— 只有服务器发来的网页里有这个标记，单文件版不会出现登录入口
-export const hasServer = !!document.querySelector('meta[name=retrospot-api]');
+const tag = document.querySelector('meta[name=retrospot-api]'); export const hasServer = !!tag, contact = tag?.dataset.contact || '', needInvite = !!tag?.dataset.invite;
 export async function api(method, url, body) {
   let r; try { r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body), credentials: 'same-origin' }); } catch { throw Object.assign(Error('连不上服务器。请检查网络，稍后再试。'), { status: 0 }); }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(j.error || '服务器出了点问题，请稍后再试。'), { status: r.status }); return j;

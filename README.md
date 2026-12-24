@@ -24,8 +24,9 @@ node server/server.mjs          # 然后打开 http://localhost:3000
 - 同一个局域网里的人可以用 `http://你的电脑IP:3000` 打开。
 - 数据在 `server/data/retrospot.db`，备份时先停止服务器，再复制整个 `server/data` 文件夹。
 - 有人忘记密码：`node server/server.mjs --reset 用户名`，会显示一个新密码。
+- 目前只在自己电脑或局域网使用。`deploy/` 里有上线配置，但没有在真实服务器上试过。
 - 放到公网时必须配 HTTPS，并设置环境变量 `HTTPS=1`，否则密码可能被别人截获。
-- 核对：`node server/test.mjs`（21 项）、`node server/test-ui.cjs`（11 项，需要 Playwright）。
+- 核对：`node server/test.mjs`（30 项）、`node server/test-ui.cjs`（11 项，需要 Playwright）。
 
 ## 从头运行
 

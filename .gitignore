@@ -9,3 +9,6 @@ results/*.npz
 results/db.json
 代码与结果.zip
 server/data/
+deploy/.env
+deploy/data/
+deploy/caddy/
