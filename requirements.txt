@@ -1,0 +1,10 @@
+pandas
+numpy
+scikit-learn
+duckdb
+openpyxl
+matplotlib
+python-docx
+pyarrow
+scipy
+python-calamine
