@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client';
 import './style.css';
 import { DB, S0, gbReady, gsap, motionOK } from './lib.js';
 import { Guide, Safe } from './Help.jsx';
-import Shelf from './Shelf.jsx'; import Product from './Product.jsx'; import Mine, { draft } from './Mine.jsx'; import Account from './Account.jsx'; import { api, hasServer } from './store.js'; import Study from './Study.jsx';
-const V = { shelf: '货架', product: '单品', mine: '我的数据', study: '研究' };
+import Shelf from './Shelf.jsx'; import Product from './Product.jsx'; import Mine, { draft } from './Mine.jsx'; import Account from './Account.jsx'; import Manual from './Manual.jsx'; import { api, hasServer } from './store.js'; import Study from './Study.jsx';
+const V = { shelf: '货架', product: '单品', mine: '我的数据', study: '备货研究', help: '使用说明' };
 const route = () => { const h = location.hash.slice(1); if (h.startsWith('product-')) { const i = DB.sku.findIndex(s => s.id === h.slice(8)); return ['product', i < 0 ? null : i]; } return [h in V || (h === 'account' && hasServer) ? h : 'shelf', null]; };
 const hot = window.claude?.hot;
 function App({ init }) {
@@ -19,11 +19,10 @@ function App({ init }) {
   const snap = useRef(); snap.current = { st, sel, flt, text: draft.text };
   useEffect(() => { if (!hasServer) return setUser(null); api('GET', '/api/me').then(r => setUser(r.user), () => setUser(null)); }, []); useEffect(() => { hot?.snapshot?.(() => snap.current); }, []);
   const open = i => { setSel(i); location.hash = 'product-' + DB.sku[i].id; };
-  return <><header><div className="in"><a className="brand" href="#shelf">波点货架</a><nav aria-label="页面">{Object.entries(V).map(([k, n]) => <a key={k} href={'#' + k} aria-current={view === k ? 'page' : undefined}>{n}</a>)}{hasServer && <a className="acc" href="#account" aria-current={view === 'account' ? 'page' : undefined}>{user ? user.name : '登录'}</a>}<button aria-label="怎么用" onClick={help}><span>怎么用</span></button></nav></div></header>
-    <main ref={main}><Safe k={view}>{view === 'shelf' && <Shelf st={st} setSt={setSt} open={open} help={help} onDot={() => setStep(s => (s === 2 ? 3 : s))} />}{view === 'product' && <Product st={st} sel={sel} setSel={setSel} flt={flt} setFlt={setFlt} />}{view === 'mine' && user !== undefined && <Mine key={user?.name || ''} user={user} goLogin={() => { location.hash = 'account'; }} />}{view === 'account' && user !== undefined && <Account user={user} setUser={setUser} />}{view === 'study' && <Study filter={(a, x) => { setFlt({ q: '', a, x, o: 'r' }); setSel(DB.sku.findIndex(s => s.a === a && s.x === x)); location.hash = 'product'; }} />}</Safe></main>
-    <footer><div className="in"><p>波点取自店里的 Retrospot 花色，{nf79} 件入选商品用了它。</p><p>数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。库存金额按售价中位数折算。界面用到 GSAP 与 React Bits。</p></div></footer><Guide step={step} end={end} /></>;
+  return <><header><div className="in"><a className="brand" href="#shelf"><svg viewBox="0 0 18 18" aria-hidden="true">{[3, 9, 15].flatMap(y => [3, 9, 15].map(x => <circle key={x + '-' + y} className={x === 15 && y === 9 ? 'd1' : 'dk'} cx={x} cy={y} r={x === 15 && y === 9 ? 2.9 : 1.7} />))}</svg>波点货架</a><nav aria-label="页面">{Object.entries(V).map(([k, n]) => <a key={k} href={'#' + k} className={k === 'help' ? 'hp' : undefined} aria-label={n} aria-current={view === k ? 'page' : undefined}>{n}</a>)}{hasServer && <a className="acc" href="#account" aria-current={view === 'account' ? 'page' : undefined}>{user ? user.name : '登录'}</a>}</nav></div></header>
+    <main ref={main}><Safe k={view}>{view === 'shelf' && <Shelf st={st} setSt={setSt} open={open} help={help} onDot={() => setStep(s => (s === 2 ? 3 : s))} />}{view === 'product' && <Product st={st} sel={sel} setSel={setSel} flt={flt} setFlt={setFlt} />}{view === 'help' && <Manual guide={help} />}{view === 'mine' && user !== undefined && <Mine key={user?.name || ''} user={user} goLogin={() => { location.hash = 'account'; }} />}{view === 'account' && user !== undefined && <Account user={user} setUser={setUser} />}{view === 'study' && <Study filter={(a, x) => { setFlt({ q: '', a, x, o: 'r' }); setSel(DB.sku.findIndex(s => s.a === a && s.x === x)); location.hash = 'product'; }} />}</Safe></main>
+    <footer><div className="in"><p>一个孔是一种商品，共 {DB.sku.length.toLocaleString('en-US')} 种。</p><p>数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。库存金额按售价中位数折算。界面用到 GSAP、React Bits 和 Barlow 字体。</p></div></footer><Guide step={step} end={end} /></>;
 }
-const nf79 = DB.sku.filter(s => s.n.includes('RETROSPOT')).length;
 let began = false;
 const start = async d => { if (began) return; began = true; if (d?.text) draft.text = d.text; if (d?.st?.model === 'gbm' && !(await gbReady)) d.st.model = 'ses'; createRoot(document.getElementById('root')).render(<Safe><App init={d || {}} /></Safe>); };
 // 平台会把更新前的状态交回来；最多等 0.8 秒，没有回应就直接打开，绝不卡在加载画面

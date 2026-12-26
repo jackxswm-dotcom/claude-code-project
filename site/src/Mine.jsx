@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Safe, Term } from './Help.jsx';
+import Read, { Dot } from './Read.jsx';
 import { D, DB, day, nf } from './lib.js';
 import Exam, { verdict } from './Exam.jsx';
 import { T, backtestOwn, planOwn, readTable } from './model.gen.js';
@@ -8,8 +9,8 @@ const LV = [.8, .9, .95, .98, .99], date = k => new Date(k * 864e5).toISOString(
 const DEMO = (() => { const s = []; for (const i of [0, 3, 10, 60, 500]) for (let k = T - 53; k < T - 1; k++) if (D[i][k]) s.push([DB.sku[i].id, Date.parse(day(k)) / 864e5, D[i][k]]); return { ...newShop('示例店'), id: 'demo', sales: s, stock: [['22423', 620, 0], ['47566', 1700, 0], ['20726', 300, 200], ['48138', 640, 0], ['47559B', 90, 0]] }; })();
 export const draft = { text: '', demo: DEMO, id: null };        // 切换页面时保留没保存的内容
 
-// 我的货架：实心=够卖，空心=该订货，心的大小=已有的货占目标的多少
-const Own = ({ items, pick }) => { const n = items.length, z = n <= 24 ? 46 : n <= 120 ? 30 : 19; return <div className="own" style={{ '--z': z + 'px' }}>{items.slice(0, 600).map(({ it, od, have }) => { const un = it.S == null, r = un ? 0 : od > 0 ? 5.2 * Math.sqrt(Math.min(1, have / it.S)) : 7; const t = `${it.id}：${un ? '历史不足' : od > 0 ? `该订 ${nf(od)} 件` : '货够'}`; return <button key={it.id} title={t} aria-label={t} onClick={() => pick(it.id)}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r={r} />{(un || od > 0) && <circle cx="8" cy="8" r="7" className="o" strokeDasharray={un ? '2 2' : undefined} />}</svg></button>; })}</div>; };
+// 我的货架：小灰点=够卖，橙点=该订货，越大缺得越多
+const Own = ({ items, pick }) => { const n = items.length, named = n <= 12, z = named ? 52 : n <= 120 ? 30 : 19; return <div className={named ? 'own named' : 'own'} style={{ '--z': z + 'px', maxWidth: named ? n * 190 : undefined }}>{items.slice(0, 600).map(({ it, od }) => { const un = it.S == null, t = `${it.id}：${un ? '历史不足' : od > 0 ? `该订 ${nf(od)} 件` : '货够'}`; return <button key={it.id} title={t} aria-label={t} onClick={() => pick(it.id)}><Dot none={un} bad={od > 0} r={un ? 4 : od > 0 ? 3.4 + 4.2 * (od / it.S) ** .6 : 2.6} />{named && <span><b>{it.id}</b><small>{un ? '算不了' : od > 0 ? `订 ${nf(od)} 件` : '够卖'}</small></span>}</button>; })}</div>; };
 
 export default function Mine({ user, goLogin }) {
   const [be, setBe] = useState(null), [list, setList] = useState(null), [doc, setDoc] = useState(null), [text, setText] = useState(draft.text), [msg, setMsg] = useState(null), [save, setSave] = useState(''), [ask, setAsk] = useState(''), [bk, setBk] = useState(''), [undo, setUndo] = useState(null), [others, setOthers] = useState(0), [name, setName] = useState(''), [slow, setSlow] = useState(0);
@@ -30,7 +31,7 @@ export default function Mine({ user, goLogin }) {
   const stock = useMemo(() => new Map((doc?.stock || []).map(r => [r[0], r])), [doc?.stock]);
   const lines = useMemo(() => (plan?.items || []).map(it => { const r = stock.get(it.id), have = (r?.[1] || 0) + (r?.[2] || 0); return { it, have, od: it.S == null ? null : Math.max(0, it.S - have) }; }), [plan, stock]);
   const need = lines.filter(l => l.od > 0), total = need.reduce((s, l) => s + l.od, 0), short = lines.filter(l => l.od == null).length, last = doc?.sales.reduce((m, r) => Math.max(m, r[1]), -Infinity);
-  if (!doc) return <section className="field"><div className="in"><h1>正在打开你的货架…</h1>{slow > 0 && <p className="sub" role="status">{user ? '网络有点慢，还在读取你的账号。' : '这台设备读取得有点慢，请稍等。已经保存的数据没有丢。'}</p>}{slow > 1 && <div className="row"><button className="btn pri" onClick={() => location.reload()}>刷新再试</button>{!user && <button className="btn" onClick={() => skip.current()}>先看示例（这次不能保存）</button>}</div>}</div></section>;
+  if (!doc) return <section className="in wait"><div><h1>正在打开你的货架…</h1>{slow > 0 && <p className="sub" role="status">{user ? '网络有点慢，还在读取你的账号。' : '这台设备读取得有点慢，请稍等。已经保存的数据没有丢。'}</p>}{slow > 1 && <div className="row"><button className="btn pri" onClick={() => location.reload()}>刷新再试</button>{!user && <button className="btn" onClick={() => skip.current()}>先看示例（这次不能保存）</button>}</div>}</div></section>;
 
   const put = (id, i, v) => { const m = new Map(stock), r = [...(m.get(id) || [id, 0, 0])]; r[i] = Math.max(0, +v || 0); m.set(id, r); commit({ ...doc, stock: [...m.values()] }); };
   const move = (items, on, tr) => { const m = new Map(stock); for (const [id, q] of items) { const r = m.get(id) || [id, 0, 0]; m.set(id, [id, Math.max(0, r[1] + on * q), Math.max(0, r[2] + tr * q)]); } return [...m.values()]; };
@@ -51,7 +52,8 @@ export default function Mine({ user, goLogin }) {
   const remove = async () => { try { clearTimeout(timer.current); dirty.current = false; await chain.current; await be.del(doc.id); draft.id = null; const l = await refresh(be); await openShop(l[0]?.id || 'demo'); say('已删除。'); } catch (e) { say(e.message, true); } };
   const jump = id => { const r = document.getElementById('row-' + plan.items.findIndex(i => i.id === id)); r?.scrollIntoView({ block: 'center' }); r?.querySelector('input')?.focus({ preventScroll: true }); };
 
-  return <><section className="field"><div className="in">
+  const who = demo ? '示例店' : doc.name;
+  return <><section className="in tool">
       <div className="bar"><label htmlFor="shop" className="sr">选择店铺</label><select id="shop" value={doc.id} onChange={e => openShop(e.target.value)}>{list?.map(s => <option key={s.id} value={s.id}>{s.id === doc.id ? doc.name : s.name}</option>)}<option value="demo">示例店</option></select>
         <button className="btn" aria-expanded={ask === 'new'} onClick={() => { setName(''); setAsk(ask === 'new' ? '' : 'new'); }}>新建一家店</button><button className="btn" aria-expanded={ask === 'more'} onClick={() => { setName(doc.name); setAsk(ask === 'more' ? '' : 'more'); }}>备份与管理</button>
         <span className="saved" role="status">{demo ? '示例不会保存' : save || (be?.kind === 'cloud' ? `账号：${user.name}` : be?.kind === 'local' ? '保存在这台设备上' : '')}</span></div>
@@ -63,11 +65,10 @@ export default function Mine({ user, goLogin }) {
       {ask === 'restore' && <div className="sheet"><label htmlFor="b-in">选择备份文件，或粘贴备份内容。恢复的店会另外新建，不会覆盖现有的。</label><textarea id="b-in" rows={3} value={bk} onChange={e => setBk(e.target.value)} /><div className="row"><button className="btn pri" disabled={!bk} onClick={() => restore(bk)}>恢复</button><label className="btn file">选择备份文件<input id="b-file" type="file" accept=".json,.txt" onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(await f.text()); }} /></label><button className="btn" onClick={() => setAsk('')}>取消</button></div></div>}
       {msg && <p className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'} id="m-msg">{msg.t}{undo && !msg.bad && <button className="link" onClick={undo}>撤销这次导入</button>}</p>}
       {be?.kind === 'mem' && <p className="toast" id="nosave">现在不能保存数据，放进来的内容关掉页面就没了。可以换用普通窗口（不要用无痕模式），或在算完后点“备份与管理”存一份。</p>}
-      <h1>{plan ? need.length ? <>{demo ? '示例店' : doc.name}这周该订 <em>{nf(need.length)}</em> 种，<br />共 <em>{nf(total)}</em> 件</> : <>{demo ? '示例店' : doc.name}的货够卖，<br />这周不用订</> : <>{doc.name}还是空的，<br />先放进销售记录</>}</h1>
-      <p className="sub">{demo ? '这是示例。放进你自己的销售记录，这里就会变成你的货架，并且自动保存，下次打开还在。' : plan ? <>销量记录到 <b>{date(last)}</b>，共 {plan.n} 周、{nf(plan.items.length)} 种商品。每周回来补上新的销量，再更新一下库存就行。{!doc.stock.length && <b>还没填现有库存，现在按 0 件计算。</b>}</> : '表格里有日期、商品编码、数量三列就够了。'}</p>
-      {user && others > 0 && <p className="toast">这台设备上还有 {others} 家店没有存进账号。<button className="link" onClick={bringLocal}>存进我的账号</button></p>}
-      {plan && <><Own items={lines} pick={jump} /><ul className="key"><li><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" /></svg>货够卖</li><li><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" className="o" /><circle cx="8" cy="8" r="3" /></svg>该订货，心越小缺得越多</li>{short > 0 && <li><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" className="o" strokeDasharray="2 2" /></svg>记录太短，算不了</li>}</ul></>}
-    </div></section>
+      {user && others > 0 && <p className="toast">这台设备上还有 {others} 家店没有存进账号。<button className="link" onClick={bringLocal}>存进我的账号</button></p>}</section>
+    <section className="in deck"><div className="panel">{plan ? <Read a={who + '这周该订'} n={nf(total)} b={need.length ? `件，共 ${nf(need.length)} 种商品` : '件，货都够卖'} /> : <h1>{doc.name}还是空的，先放进销售记录</h1>}
+      <p className="sub">{demo ? '这是示例。放进你自己的销售记录，这里就会变成你的货架，并且自动保存，下次打开还在。' : plan ? <>销量记录到 <b>{date(last)}</b>，共 {plan.n} 周、{nf(plan.items.length)} 种商品。每周回来补上新的销量，再更新一下库存就行。{!doc.stock.length && <b>还没填现有库存，现在按 0 件计算。</b>}</> : '表格里有日期、商品编码、数量三列就够了。'}</p></div>
+      <div className="plate"><div className="ph"><h2>{who}的货架</h2></div>{plan ? <><ul className="key"><li><Dot r={2.8} />货够卖</li><li><Dot r={6} bad />该订货，越大缺得越多</li>{short > 0 && <li><Dot r={4} none />记录太短，算不了</li>}</ul><Own items={lines} pick={jump} /></> : <p className="note">放进销售记录后，你的商品会出现在这里。</p>}</div></section>
     <section className="in"><div className="two mine"><div><h2>1. {demo || !plan ? '放进销售记录' : '补上新的销量'}</h2><p>{demo || !plan ? '表格长这样就行，一行是一笔销售。第一行要有表头，列的顺序不限，多出来的列会自动忽略。' : '只粘贴新的几天就行。和以前重复的日期会以新表为准，不会重复计算。'}</p>
         {(demo || !plan) && <table className="eg"><thead><tr><th>日期</th><th>商品编码</th><th>数量</th></tr></thead><tbody><tr><td>2024-03-01</td><td>杯子-红</td><td>12</td></tr><tr><td>2024-03-02</td><td>杯子-蓝</td><td>5</td></tr></tbody></table>}
         <label htmlFor="m-text">在 Excel 里选中表格复制，再粘贴到这里</label><textarea id="m-text" rows={demo || !plan ? 7 : 5} spellCheck={false} value={text} placeholder={'日期,商品编码,数量\n2024-03-01,杯子-红,12'} onChange={e => setText(e.target.value)} />

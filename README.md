@@ -3,9 +3,9 @@
 | 文件 | 用途 |
 |---|---|
 | `report/课程报告.docx` / `.pdf` | 课程报告 |
-| `versions/v3.5/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `versions/v4.0/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
 | `versions/v2.0/` | 第二版看板 |
-| `design/` | v4.0 的三个首页设计方向，待选定 |
+| `design/` | v4.0 之前画的三个首页方向，未采用，留作记录 |
 | `server/` | **服务器版**：注册、登录、SQLite 数据库，只用 Node 自带模块 |
 | `site/` | 新版网站源码（React、GSAP、React Bits），公式沿用 `web/model.js` |
 | `sql/` | 清洗、周汇总、ABC-XYZ（DuckDB） |
@@ -18,7 +18,7 @@
 
 需要 [Node.js](https://nodejs.org) 22.13 或更新版本，不用安装别的东西。
 
-刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v3.5/波点货架.html` 复制进去。
+刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v4.0/波点货架.html` 复制进去。
 
 Windows 双击 `启动服务器版.bat`；其他系统运行：
 
@@ -31,7 +31,7 @@ node server/server.mjs          # 然后打开 http://localhost:3000
 - 有人忘记密码：`node server/server.mjs --reset 用户名`，会显示一个新密码。
 - 目前只在自己电脑或局域网使用。`deploy/` 里有上线配置，但没有在真实服务器上试过。
 - 放到公网时必须配 HTTPS，并设置环境变量 `HTTPS=1`，否则密码可能被别人截获。
-- 核对：`node server/test.mjs`（30 项）、`node server/test-ui.cjs`（11 项，需要 Playwright）。
+- 核对：`node server/test.mjs`（30 项）、`node server/test-ui.cjs`（12 项，需要 Playwright）。
 
 ## 从头运行
 
@@ -46,8 +46,9 @@ python src/step5_export.py
 python src/step4b_check_backtest.py   # “先考考它”与 Python 独立实现对账
 python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
 cd site && npm install && node build.mjs && cd ..   # 生成新版网站
-node site/test.cjs             # 需要 Playwright；69 项应全部 PASS
+node site/test.cjs             # 需要 Playwright；74 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
 ```
 
 数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。
+字体：Barlow，SIL Open Font License 1.1，许可证见 `site/src/fonts/LICENSE-Barlow.txt`。

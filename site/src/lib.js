@@ -23,7 +23,7 @@ export const cn = { ses: '指数平滑', season: '季节指数平滑', gbm: '梯
 export const curveOf = (m, L) => (cc[m + L] ??= L === 2 ? DB.inv.curve.filter(r => r.method === cn[m]).map(r => [r.inv, r.fill])
   : [0, .2, .4, .8, 1.2, 1.6, 2, 2.5, 3, 3.6].map(z => { const g = simAll(DB, D, fits(m, L), { A: z, B: z, C: z }, L).g.all; return [g.val, g.fill]; }));
 export const base = (k, l) => DB.inv.base.find(r => r.method === k && r.level === l);
-export const BASE = simulate(S0).g.all;
+export const BASE = simulate(S0).g.all, BASEOUT = simulate(S0).per.filter(r => r.sold < r.dem).length;
 // 动画只在页面可见、且访问者没有要求减少动态效果时播放
 export const motionOK = () => document.visibilityState === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 gsap.defaults({ duration: .45, ease: 'power2.out' });

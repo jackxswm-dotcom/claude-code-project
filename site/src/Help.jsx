@@ -1,6 +1,6 @@
 import { Component, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { gsap, motionOK } from './lib.js';
-const WORDS = {
+export const WORDS = {
   服务水平: '每次补货时，有多大把握不断货。95% 的意思是：100 次里大约 95 次够卖。',
   满足率: '顾客想买 100 件，店里有货、真正卖出去多少件。',
   提前期: '从下单到货进仓库要等几周。等得越久，手上就要备得越多。',
@@ -17,8 +17,8 @@ export function Term({ w }) {
   return <span className="term" ref={ref}><button type="button" aria-label={`${w}是什么意思`} aria-expanded={!!pos} aria-controls={id} onClick={toggle}>?</button>{pos && <span id={id} role="status" className="pop" style={pos}><b>{w}</b>{WORDS[w]}</span>}</span>;
 }
 const STEPS = [
-  ['拖一下滑块', '往左少备货，往右多备货。看看有多少圆点变成空心。', '.sliders'],
-  ['点一个空心圆点', '空心表示这件商品缺过货。点一下，下方会出现它的名字。', '.fields'],
+  ['拖一下推杆', '往左少备货，往右多备货。看看有多少孔亮起橙色。', '.sliders'],
+  ['点一个橙点', '橙色表示这种商品断过货。点一下，下方会出现它的名字。', '.fields'],
   ['点“查看这件商品”', '看看它每周卖多少，哪几周断过货。', '.pick'],
   ['学会了', '想算自己店里的货，放进销售记录就行。', null],
 ];
@@ -26,7 +26,7 @@ export function Guide({ step, end }) {
   const ref = useRef(null), s = STEPS[step - 1];
   useLayoutEffect(() => {
     if (!step) return; const root = document.documentElement; root.dataset.step = step; root.style.setProperty('--gh', ref.current.offsetHeight + 20 + 'px');
-    const t = s[2] && document.querySelector(s[2]), r = t?.getBoundingClientRect(); const small = innerWidth <= 860, far = step === 3 ? r?.bottom > innerHeight - 10 : r?.top > innerHeight * (small ? .35 : .75);
+    const t = s[2] && document.querySelector(s[2]), r = t?.getBoundingClientRect(); const small = innerWidth <= 860, room = innerHeight - ref.current.offsetHeight - 32, far = step === 3 ? r?.bottom > innerHeight - 10 : !small ? r?.top > innerHeight * .75 : r?.height < room ? r.bottom > room : r?.top > innerHeight * .35;
     if (r && !(small && step === 3) && (r.top < 60 || far)) scrollTo({ top: r.top + scrollY - (step === 3 ? innerHeight * .6 : 84), behavior: motionOK() ? 'smooth' : 'auto' });
     const a = motionOK() && gsap.from(ref.current, { y: 24, opacity: 0, duration: .35, clearProps: 'all' });
     return () => { delete root.dataset.step; root.style.removeProperty('--gh'); a && a.revert(); };

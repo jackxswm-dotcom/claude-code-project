@@ -12,9 +12,9 @@ export const Legend = ({ items }) => <div className="legend">{items.map(s => <sp
 const Tip = ({ x, w, children }) => <div className="tip" style={x > w / 2 ? { right: w - x + 12 } : { left: x + 12 }}>{children}</div>;
 
 // 周序列折线。series: {n, c, dash, y[]}
-export function Lines({ xs, series, split, h = 250, label, k }) {
+export function Lines({ xs, series, split, h = 250, label, k, lamps }) {
   const [ref, w] = useWidth(), [hi, setHi] = useState(null), clip = useRef(null);
-  const l = 50, r = 8, t = 12, b = 26, mx = Math.max(1, ...series.flatMap(s => s.y.filter(v => v != null))), sp = nice(mx), top = Math.ceil(mx / sp) * sp;
+  const l = 50, r = lamps ? 16 : 8, t = lamps ? 56 : 12, b = 26, mx = Math.max(1, ...series.flatMap(s => s.y.filter(v => v != null))), sp = nice(mx), top = Math.ceil(mx / sp) * sp;
   const X = v => l + (v - xs[0]) / (xs.at(-1) - xs[0]) * (w - l - r), Y = v => h - b - v / top * (h - t - b);
   useLayoutEffect(() => { if (!w || !motionOK()) return; const c = gsap.fromTo(clip.current, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: .6, clearProps: 'clipPath' }); return () => c.revert(); }, [k, !!w]);
   const seg = y => { let P = '', s = []; xs.forEach((v, i) => { if (y[i] == null) { P += path(s); s = []; } else s.push([X(v), Y(y[i])]); }); return P + path(s); };
@@ -24,6 +24,7 @@ export function Lines({ xs, series, split, h = 250, label, k }) {
     {split != null && <><rect x={X(split - .5)} y={t} width={w - r - X(split - .5)} height={h - t - b} fill="var(--tint)" /><text x={X(split) + 3} y={t + 14}>测试期</text></>}
     {[...Array(Math.round(top / sp) + 1)].map((_, i) => <g key={i}><line x1={l} x2={w - r} y1={Y(i * sp)} y2={Y(i * sp)} stroke="var(--line)" /><text x={l - 7} y={Y(i * sp) + 4} textAnchor="end">{i * sp >= 1e4 ? i * sp / 1e4 + '万' : nf(i * sp)}</text></g>)}
     {ticks.map((v, i) => <text key={i} x={X(v)} y={h - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{day(v).slice(2, 7)}</text>)}
+    {lamps?.map((v, i) => <circle key={i} className={v < 1 ? 'd1' : 'd0'} cx={X(xs[i])} cy={20} r={Math.min(w / 40, v < 1 ? 5 + 7 * Math.sqrt(1 - v) : 3.4)} />)}
     <g ref={clip}>{series.map(s => <path key={s.n} d={seg(s.y)} fill="none" stroke={s.c} strokeWidth="2" strokeLinejoin="round" strokeDasharray={s.dash} />)}</g>
     {hi != null && <line x1={X(xs[hi])} x2={X(xs[hi])} y1={t} y2={h - b} stroke="var(--ink)" />}
   </svg>}{hi != null && <Tip x={X(xs[hi])} w={w}><b>{day(xs[hi])} 当周</b>{series.filter(s => s.y[hi] != null).map(s => <div key={s.n}>{s.n}：{nf(s.y[hi])}</div>)}</Tip>}</div>;
