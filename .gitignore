@@ -12,3 +12,6 @@ server/data/
 deploy/.env
 deploy/data/
 deploy/caddy/
+dist/
+site/src/model.gen.js
+.env

@@ -3,19 +3,24 @@
 | 文件 | 用途 |
 |---|---|
 | `report/课程报告.docx` / `.pdf` | 课程报告 |
-| `dist/波点货架.html` | **新版网站**，双击即可打开，也可放到任意静态网站 |
-| `dist/index.html` | 旧版看板，保留备用 |
+| `versions/v3.4/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `versions/v2.0/` | 第二版看板 |
+| `design/` | v4.0 的三个首页设计方向，待选定 |
 | `server/` | **服务器版**：注册、登录、SQLite 数据库，只用 Node 自带模块 |
 | `site/` | 新版网站源码（React、GSAP、React Bits），公式沿用 `web/model.js` |
 | `sql/` | 清洗、周汇总、ABC-XYZ（DuckDB） |
 | `src/` | 预测、仿真、核对、生成看板与报告 |
-| `web/` | 仿真公式与旧版看板源码，由 step5 拼成 `dist/index.html` |
+| `web/` | 仿真公式与旧版看板源码，由 step5 拼成 `dist/index.html`（`dist/` 是构建产物，不进仓库） |
 | `CHANGELOG.md`、`versions/` | 每次迭代改了什么，以及各版本的成品 |
 | `results/` | 中间结果与指标 |
 
 ## 启动服务器版（带登录）
 
-需要 [Node.js](https://nodejs.org) 22.13 或更新版本，不用安装别的东西。Windows 双击 `启动服务器版.bat`；其他系统运行：
+需要 [Node.js](https://nodejs.org) 22.13 或更新版本，不用安装别的东西。
+
+刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v3.4/波点货架.html` 复制进去。
+
+Windows 双击 `启动服务器版.bat`；其他系统运行：
 
 ```bash
 node server/server.mjs          # 然后打开 http://localhost:3000
