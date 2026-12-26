@@ -3,7 +3,7 @@
 | 文件 | 用途 |
 |---|---|
 | `report/课程报告.docx` / `.pdf` | 课程报告 |
-| `versions/v3.4/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `versions/v3.5/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
 | `versions/v2.0/` | 第二版看板 |
 | `design/` | v4.0 的三个首页设计方向，待选定 |
 | `server/` | **服务器版**：注册、登录、SQLite 数据库，只用 Node 自带模块 |
@@ -18,7 +18,7 @@
 
 需要 [Node.js](https://nodejs.org) 22.13 或更新版本，不用安装别的东西。
 
-刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v3.4/波点货架.html` 复制进去。
+刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v3.5/波点货架.html` 复制进去。
 
 Windows 双击 `启动服务器版.bat`；其他系统运行：
 
@@ -46,7 +46,7 @@ python src/step5_export.py
 python src/step4b_check_backtest.py   # “先考考它”与 Python 独立实现对账
 python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
 cd site && npm install && node build.mjs && cd ..   # 生成新版网站
-node site/test.cjs             # 需要 Playwright；66 项应全部 PASS
+node site/test.cjs             # 需要 Playwright；69 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
 ```
 

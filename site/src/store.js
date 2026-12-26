@@ -28,7 +28,8 @@ export function readBackup(text) {
 const memMap = new Map(), copy = v => JSON.parse(JSON.stringify(v)), meta = ({ sales, stock, orders, ...m }) => m;
 export const mem = { kind: 'mem', list: async () => [...memMap.values()].map(meta), get: async id => copy(memMap.get(id)), put: async d => { memMap.set(d.id, copy(d)); return d.rev; }, del: async id => { memMap.delete(id); } };
 const wrap = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const opened = new Promise(ok => { const t = setTimeout(() => ok(null), 1500), end = v => { clearTimeout(t); ok(v); }; try { const r = indexedDB.open('retrospot', 1); r.onupgradeneeded = () => r.result.createObjectStore('shops', { keyPath: 'id' }); r.onsuccess = () => end(r.result); r.onerror = r.onblocked = () => end(null); } catch { end(null); } });
+// 只有浏览器明确拒绝时才算“不能存”；打开得慢就一直等，绝不当成没有数据
+const opened = new Promise(ok => { const end = ok; try { const r = indexedDB.open('retrospot', 1); r.onupgradeneeded = () => r.result.createObjectStore('shops', { keyPath: 'id' }); r.onsuccess = () => end(r.result); r.onerror = () => end(null); } catch { end(null); } });
 const os = async mode => (await opened).transaction('shops', mode).objectStore('shops');
 const idb = { kind: 'local', list: async () => (await wrap((await os('readonly')).getAll())).map(meta), get: async id => wrap((await os('readonly')).get(id)),
   put: async d => { const s = await os('readwrite'); s.put(d); await new Promise((ok, no) => { s.transaction.oncomplete = ok; s.transaction.onabort = s.transaction.onerror = () => no(s.transaction.error); }); return d.rev; }, del: async id => { await wrap((await os('readwrite')).delete(id)); } };

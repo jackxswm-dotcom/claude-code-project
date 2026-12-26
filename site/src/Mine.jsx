@@ -3,7 +3,7 @@ import { Safe, Term } from './Help.jsx';
 import { D, DB, day, nf } from './lib.js';
 import Exam, { verdict } from './Exam.jsx';
 import { T, backtestOwn, planOwn, readTable } from './model.gen.js';
-import { backupText, cloud, hasServer, local, merge, newOrder, newShop, readBackup, rowsOf } from './store.js';
+import { backupText, cloud, hasServer, local, mem, merge, newOrder, newShop, readBackup, rowsOf } from './store.js';
 const LV = [.8, .9, .95, .98, .99], date = k => new Date(k * 864e5).toISOString().slice(0, 10), when = t => { const d = new Date(t); return `${d.getMonth() + 1} 月 ${d.getDate()} 日`; };
 const DEMO = (() => { const s = []; for (const i of [0, 3, 10, 60, 500]) for (let k = T - 53; k < T - 1; k++) if (D[i][k]) s.push([DB.sku[i].id, Date.parse(day(k)) / 864e5, D[i][k]]); return { ...newShop('示例店'), id: 'demo', sales: s, stock: [['22423', 620, 0], ['47566', 1700, 0], ['20726', 300, 200], ['48138', 640, 0], ['47559B', 90, 0]] }; })();
 export const draft = { text: '', demo: DEMO, id: null };        // 切换页面时保留没保存的内容
@@ -12,7 +12,7 @@ export const draft = { text: '', demo: DEMO, id: null };        // 切换页面�
 const Own = ({ items, pick }) => { const n = items.length, z = n <= 24 ? 46 : n <= 120 ? 30 : 19; return <div className="own" style={{ '--z': z + 'px' }}>{items.slice(0, 600).map(({ it, od, have }) => { const un = it.S == null, r = un ? 0 : od > 0 ? 5.2 * Math.sqrt(Math.min(1, have / it.S)) : 7; const t = `${it.id}：${un ? '历史不足' : od > 0 ? `该订 ${nf(od)} 件` : '货够'}`; return <button key={it.id} title={t} aria-label={t} onClick={() => pick(it.id)}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r={r} />{(un || od > 0) && <circle cx="8" cy="8" r="7" className="o" strokeDasharray={un ? '2 2' : undefined} />}</svg></button>; })}</div>; };
 
 export default function Mine({ user, goLogin }) {
-  const [be, setBe] = useState(null), [list, setList] = useState(null), [doc, setDoc] = useState(null), [text, setText] = useState(draft.text), [msg, setMsg] = useState(null), [save, setSave] = useState(''), [ask, setAsk] = useState(''), [bk, setBk] = useState(''), [undo, setUndo] = useState(null), [others, setOthers] = useState(0), [name, setName] = useState('');
+  const [be, setBe] = useState(null), [list, setList] = useState(null), [doc, setDoc] = useState(null), [text, setText] = useState(draft.text), [msg, setMsg] = useState(null), [save, setSave] = useState(''), [ask, setAsk] = useState(''), [bk, setBk] = useState(''), [undo, setUndo] = useState(null), [others, setOthers] = useState(0), [name, setName] = useState(''), [slow, setSlow] = useState(0);
   const cur = useRef(null), timer = useRef(0), chain = useRef(Promise.resolve()), dirty = useRef(false); draft.text = text;
   const say = (t, bad) => setMsg({ t, bad }), demo = doc?.id === 'demo';
   const show = d => { cur.current = d; draft.id = d.id; if (d.id === 'demo') draft.demo = d; setDoc(d); };
@@ -21,14 +21,16 @@ export default function Mine({ user, goLogin }) {
   const commit = d => { d = { ...d, updated: Date.now() }; show(d); if (d.id === 'demo') return; dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(flush, 350); };
   const refresh = async b => { const l = (await b.list()).sort((x, y) => y.updated - x.updated); setList(l); return l; };
   const openShop = async (id, b = be) => { await flush(); setMsg(null); setUndo(null); setAsk(''); setBk(''); setSave(''); if (id === 'demo') return show(draft.demo); try { const d = await b.get(id); d ? show(d) : show(draft.demo); } catch (e) { say(e.message, true); show(draft.demo); } };
-  useEffect(() => { let on = true; (async () => { const loc = await local(), b = user ? cloud : loc; if (!on) return; setBe(b); try { const l = await refresh(b); if (!on) return; if (user) setOthers((await loc.list()).length); await openShop(l.some(s => s.id === draft.id) ? draft.id : draft.id === 'demo' || !l.length ? 'demo' : l[0].id, b); } catch (e) { setList([]); show(draft.demo); say(e.message, true); } })(); return () => { on = false; }; }, [user]);
+  const skip = useRef(() => {});
+  useEffect(() => { let on = true; const t1 = setTimeout(() => setSlow(1), 1500), t2 = setTimeout(() => setSlow(2), 8000), still = () => { clearTimeout(t1); clearTimeout(t2); };
+    (async () => { const b = user ? cloud : await Promise.race([local(), new Promise(ok => { skip.current = () => ok(mem); })]); if (!on) return; setBe(b); try { const l = await refresh(b); if (!on) return; if (user) local().then(loc => loc.list()).then(a => on && setOthers(a.length), () => {}); await openShop(l.some(s => s.id === draft.id) ? draft.id : draft.id === 'demo' || !l.length ? 'demo' : l[0].id, b); } catch (e) { setList([]); show(draft.demo); say(e.message, true); } still(); })(); return () => { on = false; still(); }; }, [user]);
   useEffect(() => { const f = () => { if (document.visibilityState === 'hidden') flush(); }; document.addEventListener('visibilitychange', f); addEventListener('pagehide', flush); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', flush); flush(); }; }, [flush]);
 
   const key = doc && [doc.sales, doc.L, doc.p, doc.drop], { plan, exam } = useMemo(() => { if (!doc?.sales.length) return {}; const r = rowsOf(doc); return { plan: planOwn(r, doc.L, doc.p, doc.drop), exam: backtestOwn(r, doc.L, doc.p, doc.drop) }; }, key || [null, 0, 0, 0]);
   const stock = useMemo(() => new Map((doc?.stock || []).map(r => [r[0], r])), [doc?.stock]);
   const lines = useMemo(() => (plan?.items || []).map(it => { const r = stock.get(it.id), have = (r?.[1] || 0) + (r?.[2] || 0); return { it, have, od: it.S == null ? null : Math.max(0, it.S - have) }; }), [plan, stock]);
   const need = lines.filter(l => l.od > 0), total = need.reduce((s, l) => s + l.od, 0), short = lines.filter(l => l.od == null).length, last = doc?.sales.reduce((m, r) => Math.max(m, r[1]), -Infinity);
-  if (!doc) return <section className="field"><div className="in"><h1>正在打开你的货架…</h1></div></section>;
+  if (!doc) return <section className="field"><div className="in"><h1>正在打开你的货架…</h1>{slow > 0 && <p className="sub" role="status">{user ? '网络有点慢，还在读取你的账号。' : '这台设备读取得有点慢，请稍等。已经保存的数据没有丢。'}</p>}{slow > 1 && <div className="row"><button className="btn pri" onClick={() => location.reload()}>刷新再试</button>{!user && <button className="btn" onClick={() => skip.current()}>先看示例（这次不能保存）</button>}</div>}</div></section>;
 
   const put = (id, i, v) => { const m = new Map(stock), r = [...(m.get(id) || [id, 0, 0])]; r[i] = Math.max(0, +v || 0); m.set(id, r); commit({ ...doc, stock: [...m.values()] }); };
   const move = (items, on, tr) => { const m = new Map(stock); for (const [id, q] of items) { const r = m.get(id) || [id, 0, 0]; m.set(id, [id, Math.max(0, r[1] + on * q), Math.max(0, r[2] + tr * q)]); } return [...m.values()]; };
@@ -60,6 +62,7 @@ export default function Mine({ user, goLogin }) {
       {ask === 'backup' && <div className="sheet"><p>{window.claude ? '把下面的内容复制下来，存成一个文本文件，就是你的备份。' : '备份文件已经开始下载。如果没有反应，可以复制下面的内容自己存一份。'}里面有你的全部销量，请不要发给别人。</p><textarea id="b-out" readOnly rows={3} value={bk} aria-label="备份内容" /><div className="row"><button className="btn" onClick={() => toClip(bk, '备份内容已复制。')}>复制备份内容</button><button className="btn" onClick={() => setAsk('')}>关闭</button></div></div>}
       {ask === 'restore' && <div className="sheet"><label htmlFor="b-in">选择备份文件，或粘贴备份内容。恢复的店会另外新建，不会覆盖现有的。</label><textarea id="b-in" rows={3} value={bk} onChange={e => setBk(e.target.value)} /><div className="row"><button className="btn pri" disabled={!bk} onClick={() => restore(bk)}>恢复</button><label className="btn file">选择备份文件<input id="b-file" type="file" accept=".json,.txt" onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(await f.text()); }} /></label><button className="btn" onClick={() => setAsk('')}>取消</button></div></div>}
       {msg && <p className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'} id="m-msg">{msg.t}{undo && !msg.bad && <button className="link" onClick={undo}>撤销这次导入</button>}</p>}
+      {be?.kind === 'mem' && <p className="toast" id="nosave">现在不能保存数据，放进来的内容关掉页面就没了。可以换用普通窗口（不要用无痕模式），或在算完后点“备份与管理”存一份。</p>}
       <h1>{plan ? need.length ? <>{demo ? '示例店' : doc.name}这周该订 <em>{nf(need.length)}</em> 种，<br />共 <em>{nf(total)}</em> 件</> : <>{demo ? '示例店' : doc.name}的货够卖，<br />这周不用订</> : <>{doc.name}还是空的，<br />先放进销售记录</>}</h1>
       <p className="sub">{demo ? '这是示例。放进你自己的销售记录，这里就会变成你的货架，并且自动保存，下次打开还在。' : plan ? <>销量记录到 <b>{date(last)}</b>，共 {plan.n} 周、{nf(plan.items.length)} 种商品。每周回来补上新的销量，再更新一下库存就行。{!doc.stock.length && <b>还没填现有库存，现在按 0 件计算。</b>}</> : '表格里有日期、商品编码、数量三列就够了。'}</p>
       {user && others > 0 && <p className="toast">这台设备上还有 {others} 家店没有存进账号。<button className="link" onClick={bringLocal}>存进我的账号</button></p>}
