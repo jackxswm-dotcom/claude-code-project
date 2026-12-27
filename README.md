@@ -1,9 +1,21 @@
 # 多品类需求预测与库存决策研究
 
+## 最终版本 v4.1（2026-12-27）
+
+| 成品 | 文件 | 怎么打开 |
+|---|---|---|
+| 网站“波点货架” | [波点货架.html](versions/v4.1/波点货架.html) | 点进去，按右上角的下载按钮，下载后双击 |
+| 课程报告 | [PDF](versions/v4.1/课程报告.pdf)、[Word](versions/v4.1/课程报告.docx) | PDF 可以直接在网页里看 |
+| 迭代记录 | [CHANGELOG.md](CHANGELOG.md) | 每一版提了什么意见、改了什么、怎么验证的 |
+
+登录和云端存储已经写好，还没有上线，步骤见 [cloud/README.md](cloud/README.md)。
+
+## 仓库里有什么
+
 | 文件 | 用途 |
 |---|---|
-| `report/课程报告.docx` / `.pdf` | 课程报告 |
-| `versions/v4.1/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `versions/v4.1/` | **最终成品**：网站和报告。网页也可以放到任意静态网站 |
+| `report/` | 课程报告，由 `src/step6_report.py` 生成 |
 | `cloud/README.md` | **免费上线（带登录和云端存储）的步骤** |
 | `online/`、`netlify.toml` | 上线用的网页，由 `site/build.mjs` 生成；`config.js` 里填云端地址和公开密钥 |
 | `cloud/` | 云端数据库脚本、核对程序和本机测试环境 |
