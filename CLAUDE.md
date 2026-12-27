@@ -9,4 +9,6 @@
 - 用户使用中文。
 - 仓库是公开的：不提交密钥、密码、`.env`、真实用户的数据库和个人信息。
 - 视觉规范（v4 起）：铝灰、石墨黑、安全橙三色；橙色只用于“缺货”和“当前操作”；灰色小点=正常，橙点越大=缺得越多；每页左边一个大读数、右边一块钢板。
+- `online/` 是上线目录（Netlify 自动发布），由 `site/build.mjs` 生成，改了 `site/` 要重新生成并一起提交；`online/config.js` 是手工维护的，只能放 Supabase 的公开密钥。Netlify 每次发布要用免费额度，没必要时不改 `online/`。
+- 带登录的版本不放 GitHub Pages（官方规定不用来传密码）。改了 `cloud/` 或 `site/src/cloud.js`、`saver.js`，要用 `cloud/local/stack.sh` 起本机环境，跑 `cloud/test.mjs` 和 `cloud/test-ui.cjs`。
 - 导航名称用“使用说明”，不用“怎么用”；“备货研究”页要先说清研究什么，再给结论。

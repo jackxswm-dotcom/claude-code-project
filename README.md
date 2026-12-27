@@ -3,10 +3,13 @@
 | 文件 | 用途 |
 |---|---|
 | `report/课程报告.docx` / `.pdf` | 课程报告 |
-| `versions/v4.0/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `versions/v4.1/波点货架.html` | **最新网站**，下载后双击即可打开，也可放到任意静态网站 |
+| `cloud/README.md` | **免费上线（带登录和云端存储）的步骤** |
+| `online/`、`netlify.toml` | 上线用的网页，由 `site/build.mjs` 生成；`config.js` 里填云端地址和公开密钥 |
+| `cloud/` | 云端数据库脚本、核对程序和本机测试环境 |
 | `versions/v2.0/` | 第二版看板 |
 | `design/` | v4.0 之前画的三个首页方向，未采用，留作记录 |
-| `server/` | **服务器版**：注册、登录、SQLite 数据库，只用 Node 自带模块 |
+| `server/` | **自己的服务器版**：注册、登录、SQLite 数据库，只用 Node 自带模块，不依赖任何外部服务 |
 | `site/` | 新版网站源码（React、GSAP、React Bits），公式沿用 `web/model.js` |
 | `sql/` | 清洗、周汇总、ABC-XYZ（DuckDB） |
 | `src/` | 预测、仿真、核对、生成看板与报告 |
@@ -14,11 +17,17 @@
 | `CHANGELOG.md`、`versions/` | 每次迭代改了什么，以及各版本的成品 |
 | `results/` | 中间结果与指标 |
 
-## 启动服务器版（带登录）
+## 三种用法
+
+| 用法 | 登录 | 数据在哪 | 怎么开始 |
+|---|---|---|---|
+| 单文件版 | 没有 | 自己的浏览器 | 双击 `波点货架.html` |
+| 云端版 | 有 | Supabase（免费） | 照 [cloud/README.md](cloud/README.md) 做 |
+| 自己的服务器版 | 有 | 自己电脑上的 SQLite | 见下面 |
+
+## 启动自己的服务器版
 
 需要 [Node.js](https://nodejs.org) 22.13 或更新版本，不用安装别的东西。
-
-刚从仓库下载时还没有 `dist/`，先新建 `dist` 文件夹，把 `versions/v4.0/波点货架.html` 复制进去。
 
 Windows 双击 `启动服务器版.bat`；其他系统运行：
 
@@ -31,21 +40,21 @@ node server/server.mjs          # 然后打开 http://localhost:3000
 - 有人忘记密码：`node server/server.mjs --reset 用户名`，会显示一个新密码。
 - 目前只在自己电脑或局域网使用。`deploy/` 里有上线配置，但没有在真实服务器上试过。
 - 放到公网时必须配 HTTPS，并设置环境变量 `HTTPS=1`，否则密码可能被别人截获。
-- 核对：`node server/test.mjs`（30 项）、`node server/test-ui.cjs`（12 项，需要 Playwright）。
+- 核对：`node server/test.mjs`（33 项）、`node server/test-ui.cjs`（15 项，需要 Playwright）。
 
 ## 从头运行
 
 从 <https://archive.ics.uci.edu/dataset/502/online+retail+ii> 下载 `online_retail_II.xlsx`，放到 `data/raw/`，然后：
 
 ```bash
-pip install -r requirements.txt
+pip install -r src/requirements.txt
 python src/step1_sql.py data/raw/online_retail_II.xlsx
 python src/step2_forecast.py
 python src/step3_inventory.py
 python src/step5_export.py
 python src/step4b_check_backtest.py   # “先考考它”与 Python 独立实现对账
 python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
-cd site && npm install && node build.mjs && cd ..   # 生成新版网站
+cd site && npm install && node build.mjs && cd ..   # 生成网站：dist/（单文件）和 online/（上线用）
 node site/test.cjs             # 需要 Playwright；74 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
 ```

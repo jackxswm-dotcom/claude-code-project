@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS orders(shop INTEGER NOT NULL REFERENCES shops ON DELE
 CREATE TABLE IF NOT EXISTS order_items(shop INTEGER NOT NULL, order_id TEXT NOT NULL, sku TEXT NOT NULL, qty REAL NOT NULL, PRIMARY KEY(shop, order_id, sku), FOREIGN KEY(shop, order_id) REFERENCES orders ON DELETE CASCADE) WITHOUT ROWID;`);
 const q = s => db.prepare(s), scrypt = promisify(crypto.scrypt), hash = (pw, salt) => scrypt(pw.normalize('NFKC'), salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }), sha = t => crypto.createHash('sha256').update(t).digest();   // 库里只存密码和登录凭证的哈希
 if (process.argv[2] === '--reset') { const n = (process.argv[3] || '').normalize('NFKC').toLowerCase(), u = q('SELECT id FROM users WHERE name=?').get(n); if (!u) { console.error('没有这个用户'); process.exit(1); } const pw = crypto.randomBytes(9).toString('base64url'), salt = crypto.randomBytes(16); q('UPDATE users SET salt=?, hash=? WHERE id=?').run(salt, await hash(pw, salt), u.id); q('DELETE FROM sessions WHERE user_id=?').run(u.id); console.log('新密码：' + pw); process.exit(0); }
-const page = path.join(here, '..', 'dist', '波点货架.html'); const att = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), plain = Buffer.from(fs.readFileSync(page, 'utf8').replace('<title>', () => `<meta name="retrospot-api" content="1" data-contact="${att(CONTACT)}" data-invite="${INVITE ? 1 : ''}"><title>`)), gz = zlib.gzipSync(plain, { level: 9 }), etag = '"' + crypto.createHash('sha256').update(plain).digest('base64url').slice(0, 20) + '"';
+const at = (...p) => path.join(here, '..', ...p, '波点货架.html'), page = [at('dist'), ...(fs.existsSync(path.join(here, '../versions')) ? fs.readdirSync(path.join(here, '../versions')).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })).map(v => at('versions', v)) : [])].find(f => fs.existsSync(f));      // 没有重新生成过网页，就用 versions 里最新的一版
+if (!page) { console.error('没找到网页文件。请先运行 site/build.mjs，或从仓库下载 versions 文件夹。'); process.exit(1); }
+ const att = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), plain = Buffer.from(fs.readFileSync(page, 'utf8').replace('<title>', () => `<meta name="retrospot-api" content="1" data-contact="${att(CONTACT)}" data-invite="${INVITE ? 1 : ''}"><title>`)), gz = zlib.gzipSync(plain, { level: 9 }), etag = '"' + crypto.createHash('sha256').update(plain).digest('base64url').slice(0, 20) + '"';
 const dbMB = () => { try { return (fs.statSync(DB).size + (fs.existsSync(DB + '-wal') ? fs.statSync(DB + '-wal').size : 0)) / 1e6; } catch { return 0; } };
 // 每天自动备份一次，留最近 7 份
 function backup() { const d = path.join(path.dirname(DB), 'backups'), f = path.join(d, new Date().toISOString().slice(0, 10) + '.db'); try { fs.mkdirSync(d, { recursive: true, mode: 0o700 }); if (fs.existsSync(f)) return; db.prepare('VACUUM INTO ?').run(f); fs.chmodSync(f, 0o600); for (const o of fs.readdirSync(d).filter(x => /^\d{4}-\d\d-\d\d\.db$/.test(x)).sort().slice(0, -7)) fs.unlinkSync(path.join(d, o)); } catch (e) { console.error('自动备份失败：', e.message); } }
@@ -32,6 +34,7 @@ const read = (req, max = MAX_BODY) => new Promise((ok, no) => { if (!/^applicati
 const str = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= n, num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0, int = v => Number.isSafeInteger(v), rows = (a, max, f) => Array.isArray(a) && a.length <= max && a.every(f);
 const valid = d => str(d.id, 40) && /^[\w-]+$/.test(d.id) && str(d.name, 40) && [1, 2, 3, 4, 6, 8].includes(d.L) && [.8, .9, .95, .98, .99].includes(d.p) && typeof d.drop === 'boolean' && int(d.rev) && int(d.created)
   && rows(d.sales, MAX_ROWS, r => Array.isArray(r) && str(r[0], 200) && int(r[1]) && num(r[2])) && rows(d.stock, MAX_ROWS, r => Array.isArray(r) && str(r[0], 200) && num(r[1]) && num(r[2])) && rows(d.orders, 5000, o => o && str(o.id, 40) && int(o.at) && int(o.got) && rows(o.items, 20000, i => Array.isArray(i) && str(i[0], 200) && num(i[1])));
+const weak = (pw, name) => (pw.length < 8 ? '密码至少 8 位。' : pw.toLowerCase() === name || /^(.)\1+$/.test(pw) || ['12345678', '123456789', '1234567890', 'password', '11111111', 'qwertyui', '88888888'].includes(pw.toLowerCase()) ? '这个密码太容易被猜到，请换一个。' : '');
 const meta = s => ({ id: s.id, name: s.name, L: s.lead, p: s.level, drop: !!s.drop_last, rev: s.rev, created: s.created, updated: s.updated });
 const tx = f => { db.exec('BEGIN IMMEDIATE'); try { const v = f(); db.exec('COMMIT'); return v; } catch (e) { db.exec('ROLLBACK'); throw e; } };
 function save(uid, d) {
@@ -60,7 +63,7 @@ async function api(req, res, url) {
   if ((url === '/api/register' || url === '/api/login') && M === 'POST') {
     const b = await read(req, 2000), name = typeof b.name === 'string' ? b.name.normalize('NFKC').trim().toLowerCase() : '', pw = b.password; if (typeof pw !== 'string' || pw.length > 200) throw new E(400, '请输入密码。');
     if (url === '/api/register') {
-      if (!/^[\p{L}\p{N}_-]{2,20}$/u.test(name)) throw new E(400, '用户名要 2～20 个字，可以用中文、字母、数字。'); if (pw.length < 8) throw new E(400, '密码至少 8 位。'); if (pw.toLowerCase() === name || /^(.)\1+$/.test(pw) || ['12345678', '123456789', '1234567890', 'password', '11111111', 'qwertyui', '88888888'].includes(pw.toLowerCase())) throw new E(400, '这个密码太容易被猜到，请换一个。');
+      if (!/^[\p{L}\p{N}_-]{2,20}$/u.test(name)) throw new E(400, '用户名要 2～20 个字，可以用中文、字母、数字。'); const bad = weak(pw, name); if (bad) throw new E(400, bad);
       if (b.agree !== true) throw new E(400, '请先阅读并同意隐私说明。'); if (INVITE && !(typeof b.invite === 'string' && sha(b.invite.trim()).equals(sha(INVITE)))) { limit('v' + ip, 10, 9e5)(); throw new E(403, '邀请码不对。'); }
       if (q('SELECT count(*) n FROM users').get().n >= MAX_USERS || dbMB() > MAX_DB_MB) throw new E(503, '注册人数已满，暂时不能注册。不登录也可以使用。');
       limit('r' + ip, 20, 36e5)(); const salt = crypto.randomBytes(16), h = await hash(pw, salt); let id; try { id = Number(q('INSERT INTO users(name,salt,hash,created) VALUES(?,?,?,?)').run(name, salt, h, Date.now()).lastInsertRowid); } catch { throw new E(409, '这个用户名已经有人用了。'); } login(res, id); return { user: { name } };
@@ -68,9 +71,15 @@ async function api(req, res, url) {
     const f1 = limit('i' + ip, 30, 9e5), f2 = limit('n' + name, 10, 9e5), u = q('SELECT * FROM users WHERE name=?').get(name), h = await hash(pw, u ? u.salt : Buffer.alloc(16));   // 用户不存在也照样算一遍，不泄露谁注册过
     if (!u || !crypto.timingSafeEqual(h, Buffer.from(u.hash))) { f1(); f2(); throw new E(401, '用户名或密码不对。'); } login(res, u.id); return { user: { name: u.name } };
   }
-  const u = who(req); if (!u) throw new E(401, '请先登录。');
+  const u = who(req); if (!u) throw new E(401, '登录已经过期，请重新登录。');
+  const as = req.headers['x-user']; if (as && as !== encodeURIComponent(u.name)) throw new E(401, '这个浏览器已经换了账号登录，请刷新页面。');     // 防止把甲的店存进乙的账号
   if (url === '/api/logout' && M === 'POST') { q('DELETE FROM sessions WHERE token=?').run(sha(sid(req))); res.setHeader('set-cookie', cookie('', 0)); return {}; }
   if (url === '/api/account' && M === 'DELETE') { const b = await read(req, 2000), r = q('SELECT * FROM users WHERE id=?').get(u.id), f = limit('n' + u.name, 10, 9e5); if (typeof b.password !== 'string' || b.password.length > 200 || !crypto.timingSafeEqual(await hash(b.password, r.salt), Buffer.from(r.hash))) { f(); throw new E(403, '密码不对，账号没有删除。'); } q('DELETE FROM users WHERE id=?').run(u.id); res.setHeader('set-cookie', cookie('', 0)); return {}; }
+  if (url === '/api/password' && M === 'POST') {
+    const b = await read(req, 2000), r = q('SELECT * FROM users WHERE id=?').get(u.id), f = limit('n' + u.name, 10, 9e5); if ([b.old, b.password].some(x => typeof x !== 'string' || x.length > 200)) throw new E(400, '请输入密码。'); const bad = weak(b.password, u.name); if (bad) throw new E(400, bad);
+    if (!crypto.timingSafeEqual(await hash(b.old, r.salt), Buffer.from(r.hash))) { f(); throw new E(403, '现在的密码不对。'); } if (b.old === b.password) throw new E(400, '新密码和原来的一样。');
+    const salt = crypto.randomBytes(16); q('UPDATE users SET salt=?, hash=? WHERE id=?').run(salt, await hash(b.password, salt), u.id); q('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, sha(sid(req))); return {};     // 别的设备要用新密码重新登录
+  }
   if (url === '/api/shops' && M === 'GET') return { shops: q('SELECT * FROM shops WHERE user_id=? ORDER BY updated DESC').all(u.id).map(meta) };
   const id = /^\/api\/shops\/([\w-]{1,40})$/.exec(url)?.[1]; if (id && M === 'GET') return { shop: load(u.id, id) }; if (id && M === 'DELETE') { q('DELETE FROM shops WHERE user_id=? AND id=?').run(u.id, id); return {}; }
   if (id && M === 'PUT') { const d = await read(req); if (d.id !== id || !valid(d)) throw new E(400, '内容不完整，没有保存。'); return { rev: save(u.id, d) }; }

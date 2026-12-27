@@ -1,0 +1,13 @@
+# Netlify 上线设置：online 文件夹就是做好的网页，直接发布，不需要构建
+[build]
+  publish = "online"
+  # 每次发布都要用掉免费额度，所以只有 online 里的内容变了才重新发布（返回 0 表示跳过这一次）
+  ignore = "[ -n \"$CACHED_COMMIT_REF\" ] && [ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- online netlify.toml"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
