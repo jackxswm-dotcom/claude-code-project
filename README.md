@@ -5,7 +5,8 @@
 | 成品 | 文件 | 怎么打开 |
 |---|---|---|
 | 网站“波点货架” | [波点货架.html](versions/v4.1/波点货架.html) | 点进去，按右上角的下载按钮，下载后双击 |
-| 课程报告 | [PDF](versions/v4.1/课程报告.pdf)、[Word](versions/v4.1/课程报告.docx) | PDF 可以直接在网页里看 |
+| 项目报告 | [PDF](versions/v4.1/项目报告.pdf) | 开发历程、功能、理论和数据，20 页，可以直接在网页里看 |
+| 课程报告 | [PDF](versions/v4.1/课程报告.pdf)、[Word](versions/v4.1/课程报告.docx) | 研究方法和完整结果，PDF 可以直接在网页里看 |
 | 迭代记录 | [CHANGELOG.md](CHANGELOG.md) | 每一版提了什么意见、改了什么、怎么验证的 |
 
 登录和云端存储已经写好，还没有上线，步骤见 [cloud/README.md](cloud/README.md)。
@@ -15,7 +16,7 @@
 | 文件 | 用途 |
 |---|---|
 | `versions/v4.1/` | **最终成品**：网站和报告。网页也可以放到任意静态网站 |
-| `report/` | 课程报告，由 `src/step6_report.py` 生成 |
+| `report/` | 课程报告（`src/step6_report.py` 生成）和项目报告（`src/step7_project_report.mjs` 生成） |
 | `cloud/README.md` | **免费上线（带登录和云端存储）的步骤** |
 | `online/`、`netlify.toml` | 上线用的网页，由 `site/build.mjs` 生成；`config.js` 里填云端地址和公开密钥 |
 | `cloud/` | 云端数据库脚本、核对程序和本机测试环境 |
@@ -69,6 +70,7 @@ python src/step4_checks.py     # 需要 Node.js；27 项应全部 PASS
 cd site && npm install && node build.mjs && cd ..   # 生成网站：dist/（单文件）和 online/（上线用）
 node site/test.cjs             # 需要 Playwright；74 项应全部 PASS
 python src/step6_report.py     # 需要 LibreOffice、poppler、Noto CJK 字体
+node src/step7_project_report.mjs   # 项目报告；需要 Playwright、pypdf、Noto CJK 字体
 ```
 
 数据：Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. DOI 10.24432/C5CG6D，CC BY 4.0。
